@@ -136,7 +136,7 @@ func transcript(t *Tx, id string, from int) string {
 func npcRequest(t *Tx, id, pitchOutcome string) Request {
 	ch, cs := t.C.Char(id), t.S.Chars[id]
 	var sys strings.Builder
-	sys.WriteString("You play one character in a spy game. Stay in character. Speak English (the attaché speaks no Finnish or Russian). Reply with what your character says: 1 to 4 sentences, natural spoken dialogue. A brief action in parentheses is fine. Never narrate the game, mention rules, dice, trust or facts, or break character.\n\n")
+	sys.WriteString("You play one character in a spy game. Stay in character. Speak English (the attaché speaks no Finnish or Russian). Reply with what your character says: 1 to 4 sentences, natural spoken dialogue. A brief action in parentheses is fine; in it, refer to yourself as he or she, never by name. Never narrate the game, mention rules, dice, trust or facts, or break character.\n\n")
 	sys.WriteString(setting)
 	fmt.Fprintf(&sys, "\n\nYOU ARE %s. %s.\nPersonality: %s\n", ch.Name, ch.Role, ch.Personality)
 	if ch.WaterExpert {
@@ -293,10 +293,10 @@ Plan fields:
 		dt := t.C.Date(d)
 		fmt.Fprintf(&u, "%d: %s %d %s\n", d, dt.Weekday(), dt.Day(), dt.Month())
 	}
-	u.WriteString("\nBOOKED OR PROPOSED:\n")
+	u.WriteString("\nBOOKED OR PROPOSED BY YOU:\n")
 	n := 0
 	for _, p := range t.S.Plans {
-		if p.Status == "confirmed" || p.Status == "proposed" {
+		if (p.Status == "confirmed" || p.Status == "proposed") && p.Kind != "invitation" {
 			fmt.Fprintf(&u, "- %s (%s, %s)\n", p.Title, t.When(p.Day, p.Slot), p.Status)
 			n++
 		}
@@ -304,6 +304,18 @@ Plan fields:
 	if n == 0 {
 		u.WriteString("- nothing\n")
 	}
+	u.WriteString("\nINVITATIONS FROM OTHER ORGANIZATIONS (the attaché decides whether to go; you may pass on HQ's assessment as written, nothing more):\n")
+	n = 0
+	for _, p := range t.S.Plans {
+		if p.Status == "invited" && p.Day >= t.S.Day {
+			fmt.Fprintf(&u, "- %s, hosted by %s, %s. HQ: %s\n", p.Title, p.Host, t.When(p.Day, p.Slot), p.Assessment)
+			n++
+		}
+	}
+	if n == 0 {
+		u.WriteString("- none\n")
+	}
+	u.WriteString("\nThese lists are the whole calendar. Never invent other events, meetings or appointments.\n")
 	u.WriteString("\nPEOPLE THE ATTACHÉ CAN INVITE (id: how you know them). Never mention ids in your reply:\n")
 	ids := t.charIDs()
 	sort.Strings(ids)
