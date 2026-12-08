@@ -43,6 +43,9 @@ func (t *Tx) Talk(ctx context.Context, id, text string) error {
 func (t *Tx) applyReply(id string, r npcReply) {
 	ch, cs := t.C.Char(id), t.S.Chars[id]
 	reply := strings.TrimSpace(r.Reply)
+	if !cs.KnownName && !r.ToldName {
+		reply = unname(reply, ch)
+	}
 	if reply == "" {
 		reply = "..."
 	}
@@ -262,4 +265,28 @@ func DisplayName(c *Content, s *State, id string) string {
 		return ch.Name
 	}
 	return ch.Descriptor
+}
+
+// unname takes a character's own name out of their reply until the attaché has learned it
+// (L2): models write "(Raimo wipes a glass)" even when told not to.
+func unname(reply string, ch *Character) string {
+	subj, poss := "he", "his"
+	if g, _ := ch.Look["gender"].(string); g == "f" {
+		subj, poss = "she", "her"
+	}
+	Subj := strings.ToUpper(subj[:1]) + subj[1:]
+	names := append([]string{ch.Name}, strings.Fields(ch.Name)...)
+	for _, n := range names {
+		if len(n) < 3 {
+			continue
+		}
+		reply = strings.ReplaceAll(reply, n+"'s", poss)
+		reply = strings.ReplaceAll(reply, "("+n+" ", "("+Subj+" ")
+		reply = strings.ReplaceAll(reply, ". "+n+" ", ". "+Subj+" ")
+		if strings.HasPrefix(reply, n+" ") {
+			reply = Subj + reply[len(n):]
+		}
+		reply = strings.ReplaceAll(reply, " "+n+" ", " "+subj+" ")
+	}
+	return reply
 }

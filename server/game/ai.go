@@ -177,6 +177,8 @@ HOW TO FILL THE RESPOND TOOL
 		}
 		u.WriteString(roomRoster(t, id))
 	}
+	u.WriteString(othersKnown(t, id))
+	u.WriteString(sightings(t, id))
 	fmt.Fprintf(&u, "\nYOUR RELATIONSHIP WITH THE ATTACHÉ: %s\n", trustWords(cs.Trust))
 	if !cs.KnownName {
 		u.WriteString("The attaché does not know your name yet.\n")
@@ -467,8 +469,15 @@ func roomRoster(t *Tx, id string) string {
 		}
 		ch := t.C.Char(o)
 		line := ch.Descriptor
-		if hasStr(me.Ties, o) || hasStr(ch.Ties, id) || t.S.Chars[o].KnownName {
-			line = fmt.Sprintf("%s, %s", ch.Name, ch.Descriptor)
+		if k := me.KnowsAbout(o); k != nil {
+			if k.Name {
+				line = fmt.Sprintf("%s, %s", ch.Name, ch.Descriptor)
+			}
+			if k.Believes != "" {
+				line += ". What you know or believe about them: " + k.Believes
+			}
+		} else {
+			line += ". You don't know them"
 		}
 		if sc.Talked[o] {
 			line += " (the attaché has been talking with them too)"
@@ -479,6 +488,69 @@ func roomRoster(t *Tx, id string) string {
 	if n == 0 {
 		b.WriteString("- nobody else you know; only staff and strangers in the background\n")
 	}
-	b.WriteString("Staff and anonymous strangers may be in the background, but never give them names or let them do anything that matters. Don't say that anyone else is here, has just left or is about to arrive. When you mention someone in the room, describe them the way the list does, so the attaché knows who you mean.\n")
+	b.WriteString("Staff and anonymous strangers may be in the background, but never give them names or let them do anything that matters; if asked about someone not on this list, they're a stranger of no interest. Don't say that anyone else is here, has just left or is about to arrive. When you mention someone in the room, describe them the way the list does, so the attaché knows who you mean. Use a person's name only if the list gives it to you.\n")
 	return b.String()
+}
+
+// othersKnown is what this character knows or believes about people who aren't in the room.
+// It differs from person to person: names, cover stories and secrets are not shared knowledge.
+func othersKnown(t *Tx, id string) string {
+	me := t.C.Char(id)
+	var b strings.Builder
+	for _, k := range me.Knows {
+		if t.S.Scene != nil && hasStr(t.S.Scene.Present, k.Who) {
+			continue
+		}
+		who := t.C.Char(k.Who)
+		label := who.Descriptor
+		if k.Name {
+			label = who.Name + ", " + who.Descriptor
+		}
+		fmt.Fprintf(&b, "- %s: %s\n", label, k.Believes)
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return "\nOTHER PEOPLE YOU KNOW (your own knowledge and beliefs, which may be wrong; others may know more or less):\n" + b.String()
+}
+
+// sightings is what this character has personally seen the attaché do: who they saw him
+// talking to, where and when. Only things they were there for.
+func sightings(t *Tx, id string) string {
+	me := t.C.Char(id)
+	var out []string
+	for _, ch := range t.C.Characters {
+		if ch.ID == id {
+			continue
+		}
+		seen := map[int]bool{}
+		for _, l := range t.S.Chars[ch.ID].Lines {
+			k := l.Day*4 + l.Slot
+			if l.Speaker != "you" || seen[k] || l.Day < t.S.Day-14 {
+				continue
+			}
+			seen[k] = true
+			mine, theirs := t.S.Where[whereKey(id, l.Day, l.Slot)], t.S.Where[whereKey(ch.ID, l.Day, l.Slot)]
+			if mine == "" || mine != theirs {
+				continue
+			}
+			label := ch.Descriptor
+			if k := me.KnowsAbout(ch.ID); k != nil && k.Name {
+				label = ch.Name
+			}
+			when := "just now"
+			if l.Day != t.S.Day || l.Slot != t.S.Slot {
+				when = t.When(l.Day, l.Slot)
+			}
+			out = append(out, fmt.Sprintf("- %s, at %s: the attaché talking with %s", when, placeName(t, mine), label))
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	sort.Strings(out)
+	if len(out) > 8 {
+		out = out[len(out)-8:]
+	}
+	return "\nWHAT YOU'VE SEEN THE ATTACHÉ DO (you were there):\n" + strings.Join(out, "\n") + "\n"
 }

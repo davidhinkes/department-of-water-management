@@ -93,3 +93,22 @@ invitations you accepted. Other organizations' events are a separate list, Invit
 you say "I'll go" (status `accepted`, onto the calendar) or change your mind. An accepted
 invitation you skip is missed; an open one just passes. You can still turn up uninvited when
 one is happening now. The morning briefing lists only what's on your calendar.
+
+## Who knows what: symmetric and asymmetric knowledge (Dec 2026)
+
+Some things everyone in a scene shares; most things they don't.
+
+- **Shared (symmetric):** who is physically in the room. Every character gets the same roster,
+  described the way the player sees people (descriptors), and is told no one else is present,
+  arriving or just leaving. Background staff and strangers stay nameless and unimportant.
+- **Private (asymmetric), per character:**
+  - *What they know or believe about each other person* (content `knows`): whether they know
+    the name, and what they believe, which can be a cover story they've swallowed. The Torni
+    bartender knows the man in the gray overcoat is Security Police; Bill Harmon has no idea.
+    Volkov knows the photographer is his illegal; the journalist only suspects his story.
+  - *What they've personally seen the attaché do:* who he talked to, where and when, but only
+    in scenes they were in (derived from the frozen whereabouts and the conversation log).
+  - *What they've heard about the attaché* (rumor level), *their claims* and *their memory* of
+    past conversations, as before.
+- A character uses a name only if their own knowledge includes it. Until the attaché learns a
+  character's name, the engine also strips it from their stage directions (L2).

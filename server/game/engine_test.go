@@ -524,7 +524,7 @@ func TestCharactersSeeTheSameRoom(t *testing.T) {
 	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "place", Place: "torni", Name: "Torni", Present: []string{"harmon", "halme", "salo"}}))
 	tx, _ := NewTx(h.c, h.log, h.ai)
 	p := npcRequest(tx, "harmon", "").Prompt
-	for _, want := range []string{"the man in the gray overcoat", "Raimo Salo, the Torni bartender", "this list is complete"} {
+	for _, want := range []string{"the man in the gray overcoat. You don't know them", "Raimo Salo, the Torni bartender. What you know or believe about them: Raimo the bartender, your buddy.", "this list is complete"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("roster missing %q", want)
 		}
@@ -534,5 +534,41 @@ func TestCharactersSeeTheSameRoom(t *testing.T) {
 	}
 	if strings.Contains(p, "harmon,") || strings.Contains(p, "Bill Harmon,") {
 		t.Error("a character shouldn't be listed as someone else in their own room")
+	}
+}
+
+func TestKnowledgeIsAsymmetric(t *testing.T) {
+	h := newHarness(t)
+	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "place", Place: "torni", Name: "Torni", Present: []string{"harmon", "halme", "salo"}}))
+	tx, _ := NewTx(h.c, h.log, h.ai)
+	bartender := npcRequest(tx, "salo", "").Prompt
+	if !strings.Contains(bartender, "Tapio Halme") || !strings.Contains(bartender, "Security Police") {
+		t.Error("the bartender knows who the man in the gray overcoat really is")
+	}
+	if strings.Contains(npcRequest(tx, "harmon", "").Prompt, "Security Police") {
+		t.Error("Harmon must not know Halme is police")
+	}
+}
+
+func TestCharactersRememberWhatTheySawYouDo(t *testing.T) {
+	h := newHarness(t)
+	h.must(func(tx *Tx) error { return tx.GoTo("ekberg") })
+	s := h.state()
+	if len(s.Scene.Present) < 2 {
+		t.Skip("need two people at the café on this seed")
+	}
+	a, b := s.Scene.Present[0], s.Scene.Present[1]
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), a, "Hello.") })
+	tx, _ := NewTx(h.c, h.log, h.ai)
+	if !strings.Contains(npcRequest(tx, b, "").Prompt, "WHAT YOU'VE SEEN THE ATTACHÉ DO") {
+		t.Fatal("someone in the room saw you talking to someone else")
+	}
+}
+
+func TestStrangersDontNameThemselves(t *testing.T) {
+	ch := LoadContent().Char("salo")
+	got := unname("(Raimo wipes a glass.) Raimo's bar, Raimo Salo's rules.", ch)
+	if strings.Contains(got, "Raimo") || strings.Contains(got, "Salo") {
+		t.Fatalf("name left in: %q", got)
 	}
 }

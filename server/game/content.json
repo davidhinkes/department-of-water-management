@@ -164,7 +164,29 @@
         "accent": "#c9a227",
         "extra": "pencil",
         "mood": "eager"
-      }
+      },
+      "knows": [
+        {
+          "who": "kivi",
+          "name": true,
+          "believes": "Marjatta from the Foreign Ministry. An acquaintance from the café."
+        },
+        {
+          "who": "aaltonen",
+          "name": true,
+          "believes": "Liisa Aaltonen. She once interviewed you about lake pollution."
+        },
+        {
+          "who": "rautio",
+          "name": true,
+          "believes": "Pekka Rautio, an engineer at Loviisa. You know him from professional circles."
+        },
+        {
+          "who": "koski",
+          "name": true,
+          "believes": "Anneli, the waitress who knows your order."
+        }
+      ]
     },
     {
       "id": "volkov",
@@ -228,7 +250,39 @@
         "extra": "",
         "mood": "jovial",
         "build": "heavy"
-      }
+      },
+      "knows": [
+        {
+          "who": "kuznetsov",
+          "name": true,
+          "believes": "Second secretary at your embassy. Clever, ambitious, and he resents you. Watch him."
+        },
+        {
+          "who": "sobolev",
+          "name": true,
+          "believes": "A cipher clerk. Weak, lonely, gambles. You keep an eye on him."
+        },
+        {
+          "who": "lehto",
+          "name": true,
+          "believes": "Your illegal, living as 'Kari Lehto'. Never acknowledge him in public."
+        },
+        {
+          "who": "halme",
+          "name": false,
+          "believes": "A Finnish security man posing as an office-machine salesman. You recognize the type."
+        },
+        {
+          "who": "virta",
+          "name": true,
+          "believes": "Helena Virta. Hostess, useful for introductions, fond of you."
+        },
+        {
+          "who": "salo",
+          "name": true,
+          "believes": "The Torni bartender."
+        }
+      ]
     },
     {
       "id": "kuznetsov",
@@ -312,7 +366,29 @@
         "accent": "#8b1e1e",
         "extra": "",
         "mood": "wry"
-      }
+      },
+      "knows": [
+        {
+          "who": "volkov",
+          "name": true,
+          "believes": "The 'tractor salesman' who is really the KGB resident and gives the ambassador orders. You resent him."
+        },
+        {
+          "who": "nordstrom",
+          "name": true,
+          "believes": "Elsa, the Swedish second secretary. Good company, loves gossip."
+        },
+        {
+          "who": "virta",
+          "name": true,
+          "believes": "Helena Virta, the hostess with the best parties."
+        },
+        {
+          "who": "sobolev",
+          "name": true,
+          "believes": "A junior embassy clerk. You barely notice him."
+        }
+      ]
     },
     {
       "id": "sobolev",
@@ -393,7 +469,19 @@
         "accent": "#9a9a9a",
         "extra": "cigarette",
         "mood": "nervous"
-      }
+      },
+      "knows": [
+        {
+          "who": "volkov",
+          "name": true,
+          "believes": "The resident. You are terrified of him."
+        },
+        {
+          "who": "salo",
+          "name": true,
+          "believes": "The Torni bartender. He knows about the card games."
+        }
+      ]
     },
     {
       "id": "aaltonen",
@@ -489,7 +577,44 @@
         "accent": "#e8e0cf",
         "extra": "notebook",
         "mood": "amused"
-      }
+      },
+      "knows": [
+        {
+          "who": "lehto",
+          "name": true,
+          "believes": "Kari Lehto, a photographer. Something about his Viipuri story doesn't add up."
+        },
+        {
+          "who": "halme",
+          "name": true,
+          "believes": "Tapio Halme, who says he sells office machines. You suspect the Security Police."
+        },
+        {
+          "who": "kivi",
+          "name": true,
+          "believes": "Marjatta Kivi from the Foreign Ministry. Living beyond her salary lately."
+        },
+        {
+          "who": "virta",
+          "name": true,
+          "believes": "Helena Virta, society hostess."
+        },
+        {
+          "who": "nordstrom",
+          "name": true,
+          "believes": "Elsa Nordström of the Swedish embassy."
+        },
+        {
+          "who": "laine",
+          "name": true,
+          "believes": "Juhani Laine of the National Board of Waters. Earnest."
+        },
+        {
+          "who": "volkov",
+          "name": true,
+          "believes": "Arkady Volkov, Soviet trade counselor. Everyone assumes KGB; nobody can prove it."
+        }
+      ]
     },
     {
       "id": "kivi",
@@ -564,7 +689,24 @@
         "accent": "#c4b48a",
         "extra": "",
         "mood": "tired"
-      }
+      },
+      "knows": [
+        {
+          "who": "laine",
+          "name": true,
+          "believes": "Juhani Laine, an engineer you know from the café."
+        },
+        {
+          "who": "aaltonen",
+          "name": true,
+          "believes": "Liisa Aaltonen, a journalist. Friendly, but she asks a lot."
+        },
+        {
+          "who": "koski",
+          "name": true,
+          "believes": "Anneli, the waitress. Kind to you."
+        }
+      ]
     },
     {
       "id": "rautio",
@@ -626,7 +768,14 @@
         "extra": "beer",
         "mood": "gruff",
         "build": "heavy"
-      }
+      },
+      "knows": [
+        {
+          "who": "laine",
+          "name": true,
+          "believes": "Juhani Laine of the Board of Waters. A decent man who worries about the bay at Loviisa."
+        }
+      ]
     },
     {
       "id": "halme",
@@ -701,7 +850,34 @@
         "accent": "#3a3c40",
         "extra": "",
         "mood": "blank"
-      }
+      },
+      "knows": [
+        {
+          "who": "salo",
+          "name": true,
+          "believes": "Raimo, the Torni bartender. A useful source; he passes you what he hears."
+        },
+        {
+          "who": "volkov",
+          "name": true,
+          "believes": "Counselor at the Soviet Trade Representation. Your service is sure he's KGB but can't prove his rank."
+        },
+        {
+          "who": "lehto",
+          "name": true,
+          "believes": "Kari Lehto, a freelance photographer. Your service has never looked at him closely."
+        },
+        {
+          "who": "aaltonen",
+          "name": true,
+          "believes": "Liisa Aaltonen of Helsingin Sanomat. Knows everyone. Be careful what you say near her."
+        },
+        {
+          "who": "koski",
+          "name": false,
+          "believes": "The cheerful waitress at Ekberg."
+        }
+      ]
     },
     {
       "id": "nordstrom",
@@ -762,7 +938,29 @@
         "accent": "#e8e8f0",
         "extra": "pearls",
         "mood": "amused"
-      }
+      },
+      "knows": [
+        {
+          "who": "kuznetsov",
+          "name": true,
+          "believes": "Dmitri Kuznetsov. Charming; privately mocks Volkov."
+        },
+        {
+          "who": "virta",
+          "name": true,
+          "believes": "Helena Virta, a dear friend."
+        },
+        {
+          "who": "aaltonen",
+          "name": true,
+          "believes": "Liisa Aaltonen, a journalist you trade gossip with."
+        },
+        {
+          "who": "volkov",
+          "name": true,
+          "believes": "Arkady Volkov, Soviet trade counselor. Jovial, never off duty."
+        }
+      ]
     },
     {
       "id": "lehto",
@@ -831,7 +1029,19 @@
         "accent": "#222",
         "extra": "camera",
         "mood": "friendly"
-      }
+      },
+      "knows": [
+        {
+          "who": "volkov",
+          "name": true,
+          "believes": "Your handler. In public you pretend not to know him."
+        },
+        {
+          "who": "aaltonen",
+          "name": true,
+          "believes": "A journalist who asks too many questions about Viipuri. Avoid her."
+        }
+      ]
     },
     {
       "id": "salo",
@@ -893,7 +1103,29 @@
         "accent": "#f2efe6",
         "extra": "bowtie",
         "mood": "wry"
-      }
+      },
+      "knows": [
+        {
+          "who": "halme",
+          "name": true,
+          "believes": "Your friend at the Security Police. You pass him what you overhear at the bar for small favors."
+        },
+        {
+          "who": "harmon",
+          "name": true,
+          "believes": "Bill, the loud Honeywell salesman. Tips well, talks too much."
+        },
+        {
+          "who": "sobolev",
+          "name": false,
+          "believes": "A nervous young Russian who loses at cards in the back room on Friday nights. Says he drives for the Soviet embassy."
+        },
+        {
+          "who": "volkov",
+          "name": true,
+          "believes": "Arkady Volkov from the Soviet trade office. Drinks whisky, tips in dollars, notices everything."
+        }
+      ]
     },
     {
       "id": "virta",
@@ -956,7 +1188,29 @@
         "accent": "#7a1f3d",
         "extra": "pearls",
         "mood": "grand"
-      }
+      },
+      "knows": [
+        {
+          "who": "kuznetsov",
+          "name": true,
+          "believes": "Dmitri, a darling young Soviet diplomat."
+        },
+        {
+          "who": "nordstrom",
+          "name": true,
+          "believes": "Elsa, a dear friend from the Swedish embassy."
+        },
+        {
+          "who": "aaltonen",
+          "name": true,
+          "believes": "Liisa, a clever journalist."
+        },
+        {
+          "who": "volkov",
+          "name": true,
+          "believes": "Arkady, a generous guest. Trade counselor, he says."
+        }
+      ]
     },
     {
       "id": "harmon",
@@ -1022,7 +1276,19 @@
         "extra": "",
         "mood": "jovial",
         "build": "heavy"
-      }
+      },
+      "knows": [
+        {
+          "who": "salo",
+          "name": true,
+          "believes": "Raimo the bartender, your buddy."
+        },
+        {
+          "who": "virta",
+          "name": true,
+          "believes": "Helena Virta. Throws great parties."
+        }
+      ]
     },
     {
       "id": "koski",
@@ -1083,7 +1349,24 @@
         "accent": "#ffffff",
         "extra": "",
         "mood": "cheerful"
-      }
+      },
+      "knows": [
+        {
+          "who": "kivi",
+          "name": true,
+          "believes": "Marjatta Kivi from the Foreign Ministry, a regular. Sad lately."
+        },
+        {
+          "who": "laine",
+          "name": true,
+          "believes": "Mr. Laine the engineer. Black coffee every morning."
+        },
+        {
+          "who": "halme",
+          "name": false,
+          "believes": "A quiet regular in a gray overcoat who never tips."
+        }
+      ]
     }
   ],
   "circuit": [

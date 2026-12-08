@@ -64,7 +64,26 @@ type Character struct {
 	Secrets      []Secret       `json:"secrets"`
 	OnlyAtEvents []string       `json:"only_at_events"`
 	WaterExpert  bool           `json:"water_expert"`
-	Look         map[string]any `json:"look"` // how the client draws their portrait
+	Look         map[string]any `json:"look"`  // how the client draws their portrait
+	Knows        []Know         `json:"knows"` // what they know or believe about others: asymmetric
+}
+
+// Know is one character's knowledge of another: whether they know the name, and what they
+// believe about them, which may be a cover story they've swallowed.
+type Know struct {
+	Who      string `json:"who"`
+	Name     bool   `json:"name"`
+	Believes string `json:"believes"`
+}
+
+// KnowsAbout returns what character a knows or believes about b, if anything.
+func (ch *Character) KnowsAbout(b string) *Know {
+	for i := range ch.Knows {
+		if ch.Knows[i].Who == b {
+			return &ch.Knows[i]
+		}
+	}
+	return nil
 }
 
 // Circuit is an event someone else hosts: a reception, lecture or concert on the
@@ -166,6 +185,11 @@ func ParseContent(b []byte) (*Content, error) {
 		}
 	}
 	for _, ch := range c.Characters {
+		for _, k := range ch.Knows {
+			if c.chars[k.Who] == nil || k.Who == ch.ID {
+				return nil, fmt.Errorf("%s: knows about unknown character %s", ch.ID, k.Who)
+			}
+		}
 		for _, t := range ch.Ties {
 			if c.chars[t] == nil {
 				return nil, fmt.Errorf("%s: tie to unknown character %s", ch.ID, t)
