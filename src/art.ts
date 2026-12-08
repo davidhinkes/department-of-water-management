@@ -75,7 +75,7 @@ export function placeArt(id: string, slot: number): string {
         <rect x="56" y="6" width="48" height="10" fill="#8a5a34" stroke="#1b1d22" stroke-width="1.2"/>
         ${[22, 34, 46, 58, 70].flatMap((y) => [66, 78, 90].map((x) => `<rect x="${x}" y="${y}" width="6" height="7" fill="#f2b552" opacity="${y === 22 ? 1 : lit * 0.8}"/>`)).join("")}
         <rect x="20" y="58" width="36" height="32" fill="#6b5a4a" stroke="#1b1d22"/><rect x="104" y="52" width="40" height="38" fill="#5a4a3a" stroke="#1b1d22"/>
-        <text x="80" y="5" font-family="Josefin Sans" font-size="6" fill="#f2b552" text-anchor="middle">TORNI</text>`;
+        <text x="80" y="5" font-family="Cormorant SC, serif" font-size="6" fill="#f2b552" text-anchor="middle">TORNI</text>`;
       break;
     case "ekberg":
       body = `<rect x="18" y="20" width="124" height="70" fill="#e4d6bc" stroke="#1b1d22" stroke-width="1.2"/>
@@ -84,7 +84,7 @@ export function placeArt(id: string, slot: number): string {
         <rect x="28" y="44" width="48" height="34" fill="#f2b552" opacity="${0.6 + lit * 0.3}" stroke="#1b1d22"/>
         <circle cx="40" cy="70" r="5" fill="#c98a4a"/><circle cx="54" cy="70" r="5" fill="#d9a35a"/><path d="M60 66 l10 0 l-2 8 l-6 0Z" fill="#f6f2ea"/>
         <rect x="92" y="44" width="22" height="46" fill="#4a3424" stroke="#1b1d22"/>
-        <text x="80" y="29" font-family="Josefin Sans" font-size="7" fill="#f3ecd8" text-anchor="middle" letter-spacing="2">EKBERG</text>`;
+        <text x="80" y="29" font-family="Cormorant SC, serif" font-size="7" fill="#f3ecd8" text-anchor="middle" letter-spacing="2">EKBERG</text>`;
       break;
     default:
       body = `<rect x="30" y="34" width="100" height="56" fill="#cfc6b4" stroke="#1b1d22"/>${[42, 66, 90, 114].map((x) => `<rect x="${x - 4}" y="46" width="12" height="16" fill="#f2b552" opacity="${lit}"/>`).join("")}`;

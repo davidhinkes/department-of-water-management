@@ -254,3 +254,111 @@ textarea, input { font-size: 16px; } /* 16px or more keeps iOS from zooming on f
 .confidential { display: inline-block; font-family: var(--type); color: var(--red); border: 2px solid var(--red); padding: 1px 8px; opacity: .6; font-size: .72rem; transform: rotate(-2deg); margin-bottom: 10px; letter-spacing: .08em; text-transform: uppercase; }
 .tab { white-space: nowrap; }
 .badge { width: 8px; height: 8px; padding: 0; font-size: 0; border-radius: 50%; margin-left: 3px; vertical-align: 2px; }
+
+/* =====================================================================
+   Typography and finish borrowed from Mens Rea, in our Helsinki colors.
+   Cormorant Garamond for display, Cormorant SC for labels, Spectral for
+   reading and dialogue, Special Elite for anything typed. Square-ish
+   buttons, amber corner brackets, hairline rules, a faint grain.
+   ===================================================================== */
+:root {
+  --display: "Cormorant Garamond", Georgia, serif;
+  --sc: "Cormorant SC", "Cormorant Garamond", serif;
+  --body: "Spectral", Georgia, serif;
+  --line: #24395a;
+  --amber-dim: #a87a33;
+}
+body { font: 17px/1.55 var(--body); }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 40;
+  background: radial-gradient(ellipse at 50% 30%, transparent 45%, rgba(0,0,0,.45) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.06'/%3E%3C/svg%3E"); }
+h1, h2, h3 { text-wrap: balance; }
+.boot { font: 600 30px var(--display); color: var(--amber); letter-spacing: .08em; text-transform: none; }
+
+/* small caps labels replace the uppercase sans */
+.kicker, .section, .dayhead, .sep, .tab, .fsec h4, .brief-sec h4, .chip, .tag, .rating,
+.line .who, .topbar .slot, .title .dept, .review .kicker, .notice, .back-link, .cable-head {
+  font-family: var(--sc); text-transform: none; font-weight: 600;
+}
+.kicker { font-size: .95rem; letter-spacing: .08em; }
+.section { font-size: 1.15rem; letter-spacing: .1em; color: var(--amber); }
+.section::after { background: linear-gradient(90deg, var(--amber-dim), transparent); opacity: .6; }
+.section.small, .dayhead { font-size: 1rem; letter-spacing: .1em; color: var(--amber); }
+.sep { font-size: .9rem; letter-spacing: .12em; }
+.tab { font-size: 1.02rem; letter-spacing: .06em; }
+.chip, .tag { font-size: .82rem; letter-spacing: .06em; }
+.topbar .slot { font-size: .98rem; letter-spacing: .08em; }
+.topbar .week { font-family: var(--body); font-size: .82rem; }
+.notice { font-size: .9rem; }
+
+/* display type */
+.topbar .date, .purse, .card-title, .scene-head h2, .cname, .fname, .req-title, .place > span:last-child, .pname, .ending .score {
+  font-family: var(--display); letter-spacing: .01em;
+}
+.topbar .date { font-size: 1.15rem; font-weight: 600; }
+.purse { font-size: 1.15rem; font-weight: 600; }
+.card-title { font-size: 1.35rem; font-weight: 700; line-height: 1.1; }
+.scene-head h2 { font-size: 2rem; font-weight: 600; line-height: 1.05; }
+.cname { font-size: 1.3rem; font-weight: 700; }
+.fname { font-size: 1.2rem; font-weight: 600; }
+.fname.big { font-size: 1.6rem; }
+.req-title { font-size: 1.2rem; font-weight: 600; line-height: 1.15; }
+.pname { font-size: 1.12rem; font-weight: 600; }
+.pname small { font-family: var(--body); font-style: italic; }
+
+/* title in the Mens Rea manner */
+.title h1 { font-family: var(--display); }
+.title .dept { font-size: 1.15rem; letter-spacing: .3em; color: var(--frost); }
+.title .water { font-family: var(--display); font-weight: 700; text-transform: none; font-size: clamp(2.6rem, 13.5vw, 4.4rem); line-height: .92; letter-spacing: .02em; color: var(--snow); }
+.title .water::after { height: 1px; background: linear-gradient(90deg, transparent, var(--amber-dim), transparent); width: 70%; }
+.lede { font-style: italic; }
+.stamp { font-family: var(--type); }
+.ending .score { font-size: 2rem; font-weight: 700; }
+
+/* buttons: squared, serif, amber */
+.primary, .ghost, .send {
+  font-family: var(--display); font-weight: 700; text-transform: none; letter-spacing: .02em; border-radius: 3px;
+}
+.primary { font-size: 1.2rem; background: linear-gradient(#f0b65a, #c98a2c); border: 1px solid #f6cf8d; box-shadow: 0 2px 0 #7a5418, 0 6px 16px rgba(0,0,0,.4); padding: 11px 20px; min-height: 46px; }
+.primary:active { box-shadow: 0 1px 0 #7a5418; }
+.ghost { font-size: 1.08rem; color: var(--amber-soft); border: 1px solid var(--amber-dim); background: transparent; padding: 9px 16px; min-height: 44px; }
+.ghost.small, .small.ghost { font-size: .98rem; padding: 5px 12px; }
+.send { font-size: 1.15rem; background: linear-gradient(#f0b65a, #c98a2c); border: 1px solid #f6cf8d; box-shadow: 0 2px 0 #7a5418; min-height: 46px; }
+.plan .ghost, .dossier .ghost { color: var(--brick); border-color: #9a8f78; }
+
+/* frames with amber corner brackets */
+.place, .fileitem, .req, .howto, .card, .plan, .review { border-radius: 3px; }
+.req, .howto, .fileitem { position: relative; }
+.req::before, .req::after, .howto::before, .howto::after {
+  content: ""; position: absolute; width: 12px; height: 12px; border: 2px solid var(--amber); pointer-events: none;
+}
+.req::before, .howto::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+.req::after, .howto::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+.howto { border-left: 1px solid var(--night-3); }
+
+/* paper: warm gradient and a little age, like case files */
+.card, .plan, .dossier, .review, .brief-card, .line.theirs .text { background: linear-gradient(180deg, #efe7d4, #e2d5b8); }
+.dossier { border-radius: 1px; }
+
+/* dialogue as a script, not chat bubbles */
+.transcript { gap: 14px; }
+.line { max-width: 100%; }
+.line .text, .line.mine .text, .line.theirs .text { background: none; border: 0; padding: 0; border-radius: 0; color: var(--snow); }
+.line .who { font-size: 1rem; letter-spacing: .06em; color: var(--amber); margin: 0 0 2px; }
+.line.mine, .line.theirs { align-self: stretch; }
+.line.mine .who { text-align: left; color: #8f9cad; }
+.line.mine .text { color: #c9d3de; }
+.line.mine { padding-left: 14px; border-left: 2px solid var(--night-3); }
+.interro .line.theirs .text { background: none; }
+.dossier .line .text { color: var(--ink); }
+.dossier .line.mine .text { color: #3a4250; }
+.dossier .line .who { color: var(--brick); }
+.dossier .line.mine .who { color: #6a7280; }
+.text.typing i { background: var(--amber-dim); }
+.narration { font-family: var(--display); font-size: 1.1rem; }
+
+/* inputs */
+textarea, input { font-family: var(--body); border-radius: 3px; }
+textarea::placeholder, input::placeholder { font-style: italic; }
+.topbar .week { font-weight: 400; color: var(--frost); }
+.purse .staff { font-family: var(--body); font-size: .78rem; }

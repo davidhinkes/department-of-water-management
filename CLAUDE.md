@@ -66,5 +66,6 @@ per interrogation answer, and an occasional memory summary when leaving a scene.
   `position: fixed` bars and no absolutely positioned decorations over text (L8).
 - Audience: adults, PG-13 to R (see docs/design.md, "Audience and tone").
 - Visual style: Helsinki winter. Night blue, snow, amber window light, copper-green domes,
-  Josefin Sans display, Source Serif body, Special Elite for cables and files.
+  typography from Mens Rea: Cormorant Garamond display, Cormorant SC labels, Spectral body,
+  Special Elite for cables and files. Dialogue reads like a script, not chat bubbles.
 - Numbers in the engine (odds, costs, suspicion) are first drafts for tuning.
