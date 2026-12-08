@@ -15,7 +15,7 @@ type Plan = {
 };
 type Person = {
   id: string; label: string; look: Look; name?: string; descriptor: string; role?: string; file?: string[];
-  learned?: string[]; notes?: string[]; asset: boolean; met: boolean; lines: Line[]; mood?: string;
+  learned?: string[]; details?: string[]; notes?: string[]; asset: boolean; met: boolean; lines: Line[]; mood?: string;
   encounters: { when: string; where?: string; lines: number; name?: boolean; learned?: string[] }[];
 };
 type View = {
@@ -498,6 +498,7 @@ function fileView(p: Person, m: HTMLElement) {
       h("div", { class: "dossier-head" }, svg(portrait(p.look, 96, p.label)), h("div", {}, h("div", { class: "fname big" }, p.name || "Name unknown"), h("div", { class: "frole" }, p.role || p.descriptor), p.mood ? h("span", { class: "tag mood " + p.mood.replace(/ /g, "-") }, p.mood) : null)),
       p.file?.length ? h("div", { class: "fsec" }, h("h4", {}, "HQ file"), ...p.file.map((f) => h("p", { class: "typed" }, f))) : null,
       p.learned?.length ? h("div", { class: "fsec" }, h("h4", {}, "What you've learned"), ...p.learned.map((f) => h("p", { class: "typed" }, f))) : null,
+      p.details?.length ? h("div", { class: "fsec" }, h("h4", {}, "Personal details"), ...p.details.map((f) => h("p", { class: "typed" }, f))) : null,
       h("div", { class: "fsec" }, h("h4", {}, "Your notes"), ...(p.notes || []).map((n) => h("p", { class: "note" }, n)), noteBox, h("button", { class: "ghost small", onclick: () => noteBox.value.trim() && act({ action: "note", char: p.id, text: noteBox.value }) }, "Add note")),
       p.encounters?.length ? h("div", { class: "fsec" }, h("h4", {}, "Contact log"),
         ...p.encounters.map((e) => h("div", { class: "encounter" },

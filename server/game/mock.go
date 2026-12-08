@@ -13,8 +13,9 @@ import (
 type MockAI struct{}
 
 var (
-	factIDRe = regexp.MustCompile(`- (F_[a-z_]+): `)
-	nowDayRe = regexp.MustCompile(`NOW: day (\d+)`)
+	factIDRe   = regexp.MustCompile(`- (F_[a-z_]+): `)
+	nowDayRe   = regexp.MustCompile(`NOW: day (\d+)`)
+	proposedRe = regexp.MustCompile(`(?m)^(\d+)\. (.+)$`)
 )
 
 func lastLine(prompt, prefix string) string {
@@ -85,6 +86,14 @@ func (MockAI) Call(_ context.Context, r Request) (json.RawMessage, error) {
 		} else {
 			out = placeReply{Exists: true, Name: said, Desc: "(offline) Steam, birch whisks and old men arguing about hockey.", Open: []int{0, 1, 2}, Tags: []string{"sauna"}}
 		}
+	case "canon":
+		// Accept every proposed detail except anything about the KGB.
+		var ds []map[string]any
+		for _, m := range proposedRe.FindAllStringSubmatch(r.Prompt, -1) {
+			i, _ := strconv.Atoi(m[1])
+			ds = append(ds, map[string]any{"index": i, "accept": !strings.Contains(m[2], "KGB"), "text": m[2]})
+		}
+		out = map[string]any{"decisions": ds}
 	case "interrogation":
 		out = interroReply{Reply: "(offline) And why would a water engineer need to know that?", Credibility: 3}
 	case "summary":

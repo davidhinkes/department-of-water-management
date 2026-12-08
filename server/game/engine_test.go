@@ -572,3 +572,38 @@ func TestStrangersDontNameThemselves(t *testing.T) {
 		t.Fatalf("name left in: %q", got)
 	}
 }
+
+func TestInventedDetailsBecomeStickyTruthIfTheyFit(t *testing.T) {
+	h := newHarness(t)
+	h.ai = fakeAI{role: "npc", out: npcReply{Reply: "My sister lives in Tampere.", NewDetails: []newDetail{{About: "self", Text: "Has a sister in Tampere."}, {About: "self", Text: "Knows the KGB codes."}}}}
+	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "place", Place: "torni", Name: "Torni", Present: []string{"harmon", "salo"}}))
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Family?") })
+	s := h.state()
+	if len(s.Canon["salo"]) != 1 || !strings.Contains(s.Canon["salo"][0].Text, "Tampere") {
+		t.Fatalf("one fitting detail should be kept, got %+v", s.Canon["salo"])
+	}
+	tx, _ := NewTx(h.c, h.log, MockAI{})
+	if !strings.Contains(npcRequest(tx, "salo", "").Prompt, "ESTABLISHED TRUTHS ABOUT YOU") {
+		t.Fatal("the speaker must be held to what they established")
+	}
+	if strings.Contains(npcRequest(tx, "harmon", "").Prompt, "Tampere") {
+		t.Fatal("others don't know a detail they weren't told")
+	}
+	for _, p := range BuildView(h.c, s, nil).People {
+		if p.ID == Handle(s, "salo") && len(p.Details) != 1 {
+			t.Fatal("the attaché heard it, so it goes in the file")
+		}
+	}
+}
+
+func TestDetailsOnlyAboutPeopleTheSpeakerKnows(t *testing.T) {
+	h := newHarness(t)
+	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "place", Place: "torni", Name: "Torni", Present: []string{"harmon"}}))
+	tx, _ := NewTx(h.c, h.log, h.ai)
+	if got := tx.resolvePerson("harmon", "Viktor Sobolev"); got != "" {
+		t.Fatalf("Harmon can't establish facts about someone he doesn't know, got %q", got)
+	}
+	if got := tx.resolvePerson("harmon", "Raimo Salo"); got != "salo" {
+		t.Fatalf("Harmon knows Raimo, got %q", got)
+	}
+}

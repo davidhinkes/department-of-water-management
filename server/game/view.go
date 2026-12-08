@@ -78,6 +78,7 @@ type PersonView struct {
 	Role       string         `json:"role,omitempty"`
 	File       []string       `json:"file,omitempty"`
 	Learned    []string       `json:"learned,omitempty"`
+	Details    []string       `json:"details,omitempty"` // personal details people have told you
 	Notes      []string       `json:"notes,omitempty"`
 	Asset      bool           `json:"asset"`
 	Mood       string         `json:"mood,omitempty"` // how they seem to feel about you
@@ -207,6 +208,7 @@ func BuildView(c *Content, s *State, notices []string) View {
 		for _, f := range cs.Learned {
 			pv.Learned = append(pv.Learned, c.FactText(ch.ID, f))
 		}
+		pv.Details = s.DetailsKnownBy(ch.ID, Attache)
 		if pv.Lines == nil {
 			pv.Lines = []Line{}
 		}

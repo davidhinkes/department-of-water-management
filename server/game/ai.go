@@ -38,6 +38,12 @@ type npcReply struct {
 		Made  bool   `json:"made"`
 		Lever string `json:"lever"`
 	} `json:"pitch"`
+	NewDetails []newDetail `json:"new_details"`
+}
+
+type newDetail struct {
+	About string `json:"about"` // "self" or a person as the speaker knows them
+	Text  string `json:"text"`
 }
 
 type planReply struct {
@@ -166,6 +172,7 @@ HOW TO FILL THE RESPOND TOOL
 - claims: statements of fact you make about yourself, your whereabouts or others that matter (topic, text, and true=false if it is a lie or cover story). Usually empty.
 - exposure: how much the attaché just revealed about secret work: 0 ordinary talk; 1 oddly pointed questions about Soviets, officials or secrets; 2 hints at intelligence work or illicit plans; 3 openly admits spying, offers money for secrets, or describes something illegal.
 - cover_slip: 0 normally; 1 if the attaché seemed vague about water when it mattered; 2 if he plainly knows nothing about his supposed field.
+- new_details: when your reply just invented something new and specific that isn't already established (a sister in Tampere, a summer cottage, an old feud, a war story), list it so it stays true from now on. about: "self", or the person as they appear in your lists. text: one plain sentence in the third person. Only things you said truthfully; lies go in claims. Never espionage secrets. At most two; usually none.
 - pitch: made=true only if the attaché explicitly asks you to secretly work for him, pass him information, or offers money or help in exchange for secrets. lever: the appeal he used (money, ideology, friendship, ego, pressure).
 `)
 	var u strings.Builder
@@ -176,6 +183,9 @@ HOW TO FILL THE RESPOND TOOL
 			fmt.Fprintf(&u, "This event is hosted by %s.\n", ce.Host)
 		}
 		u.WriteString(roomRoster(t, id))
+	}
+	if ds := t.S.DetailsKnownBy(id, id); len(ds) > 0 {
+		u.WriteString("\nESTABLISHED TRUTHS ABOUT YOU (from earlier in the game; never contradict them):\n- " + strings.Join(ds, "\n- ") + "\n")
 	}
 	u.WriteString(othersKnown(t, id))
 	u.WriteString(sightings(t, id))
@@ -243,14 +253,15 @@ HOW TO FILL THE RESPOND TOOL
 		factItems["enum"] = ids
 	}
 	return Request{Role: "npc", Tier: "quick", System: sys.String(), Prompt: u.String(), Tool: "respond", Max: 700, Schema: obj(map[string]any{
-		"reply":      str(),
-		"told_name":  map[string]any{"type": "boolean"},
-		"facts":      map[string]any{"type": "array", "items": factItems},
-		"trust":      map[string]any{"type": "integer", "enum": []any{-1, 0, 1}},
-		"claims":     map[string]any{"type": "array", "items": obj(map[string]any{"topic": str(), "text": str(), "true": map[string]any{"type": "boolean"}}, "topic", "text", "true")},
-		"exposure":   map[string]any{"type": "integer", "enum": []any{0, 1, 2, 3}},
-		"cover_slip": map[string]any{"type": "integer", "enum": []any{0, 1, 2}},
-		"pitch":      obj(map[string]any{"made": map[string]any{"type": "boolean"}, "lever": map[string]any{"type": "string", "enum": []any{"money", "ideology", "friendship", "ego", "pressure", "none"}}}, "made", "lever"),
+		"reply":       str(),
+		"told_name":   map[string]any{"type": "boolean"},
+		"facts":       map[string]any{"type": "array", "items": factItems},
+		"trust":       map[string]any{"type": "integer", "enum": []any{-1, 0, 1}},
+		"claims":      map[string]any{"type": "array", "items": obj(map[string]any{"topic": str(), "text": str(), "true": map[string]any{"type": "boolean"}}, "topic", "text", "true")},
+		"exposure":    map[string]any{"type": "integer", "enum": []any{0, 1, 2, 3}},
+		"cover_slip":  map[string]any{"type": "integer", "enum": []any{0, 1, 2}},
+		"pitch":       obj(map[string]any{"made": map[string]any{"type": "boolean"}, "lever": map[string]any{"type": "string", "enum": []any{"money", "ideology", "friendship", "ego", "pressure", "none"}}}, "made", "lever"),
+		"new_details": map[string]any{"type": "array", "items": obj(map[string]any{"about": str(), "text": str()}, "about", "text")},
 	}, "reply", "told_name", "facts", "trust", "claims", "exposure", "cover_slip", "pitch")}
 }
 
@@ -479,6 +490,9 @@ func roomRoster(t *Tx, id string) string {
 		} else {
 			line += ". You don't know them"
 		}
+		if ds := t.S.DetailsKnownBy(o, id); len(ds) > 0 {
+			line += " Also: " + strings.Join(ds, " ")
+		}
 		if sc.Talked[o] {
 			line += " (the attaché has been talking with them too)"
 		}
@@ -506,7 +520,11 @@ func othersKnown(t *Tx, id string) string {
 		if k.Name {
 			label = who.Name + ", " + who.Descriptor
 		}
-		fmt.Fprintf(&b, "- %s: %s\n", label, k.Believes)
+		extra := ""
+		if ds := t.S.DetailsKnownBy(k.Who, id); len(ds) > 0 {
+			extra = " " + strings.Join(ds, " ")
+		}
+		fmt.Fprintf(&b, "- %s: %s%s\n", label, k.Believes, extra)
 	}
 	if b.Len() == 0 {
 		return ""
@@ -553,4 +571,52 @@ func sightings(t *Tx, id string) string {
 		out = out[len(out)-8:]
 	}
 	return "\nWHAT YOU'VE SEEN THE ATTACHÉ DO (you were there):\n" + strings.Join(out, "\n") + "\n"
+}
+
+// ---------- the canon keeper ----------
+
+type canonReply struct {
+	Decisions []struct {
+		Index  int    `json:"index"`
+		Accept bool   `json:"accept"`
+		Text   string `json:"text"`
+	} `json:"decisions"`
+}
+
+// canonRequest asks the keeper, who sees the whole truth about a person, whether newly
+// invented details fit. Accepted details become permanently true.
+func canonRequest(t *Tx, about string, proposed []string) Request {
+	ch := t.C.Char(about)
+	var b strings.Builder
+	fmt.Fprintf(&b, "THE PERSON: %s, %s.\nPersonality: %s\n", ch.Name, ch.Role, ch.Personality)
+	if ch.KGB {
+		b.WriteString("Secretly: works for the KGB.\n")
+	}
+	if ch.Supo {
+		b.WriteString("Secretly: Finnish Security Police officer.\n")
+	}
+	if ch.Informant {
+		b.WriteString("Secretly: informs to the Security Police.\n")
+	}
+	for _, s := range ch.Secrets {
+		fmt.Fprintf(&b, "Cover story about %s: %s (not true)\n", s.Topic, s.Claim)
+	}
+	for _, f := range ch.Facts {
+		fmt.Fprintf(&b, "Fixed fact: %s\n", f.Text)
+	}
+	for _, d := range t.S.Canon[about] {
+		fmt.Fprintf(&b, "Established: %s\n", d.Text)
+	}
+	b.WriteString("\nPROPOSED NEW DETAILS:\n")
+	for i, p := range proposed {
+		fmt.Fprintf(&b, "%d. %s\n", i, p)
+	}
+	sys := setting + `
+
+You keep the canon: the God's-eye truth about every person in the game. Characters sometimes invent new details while talking. Decide for each proposed detail whether it becomes permanently true.
+
+Accept it if it is personal color (family, past, habits, tastes, opinions, places, small history) that fits everything known about the person, including their secrets, and adds something. Reject it if it contradicts anything above, duplicates something already established, is vague, or changes who the person secretly is. Reject anything about espionage: agents, codes, Soviet plans, who works for whom; those truths are fixed and can't be invented. For each accepted detail, give text as one plain third-person sentence about the person by name.`
+	return Request{Role: "canon", Tier: "quick", System: sys, Prompt: b.String(), Tool: "decide", Max: 600, Schema: obj(map[string]any{
+		"decisions": map[string]any{"type": "array", "items": obj(map[string]any{"index": map[string]any{"type": "integer"}, "accept": map[string]any{"type": "boolean"}, "text": str()}, "index", "accept", "text")},
+	}, "decisions")}
 }

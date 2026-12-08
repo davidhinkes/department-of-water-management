@@ -111,7 +111,8 @@ type State struct {
 	Signs      []Cable // warning signs you've noticed, by day
 	SignsSeen  int     // how many of the content's signs have shown
 	Detentions int
-	Found      []*Place // places the player went to on their own, added to their map
+	Found      []*Place            // places the player went to on their own, added to their map
+	Canon      map[string][]Detail // truths established in play, by the character they're about
 	Interro    *Interrogation
 	Over       bool
 	EndReason  string
@@ -121,7 +122,7 @@ type State struct {
 }
 
 func NewState(c *Content) *State {
-	s := &State{Chars: map[string]*CharState{}, Where: map[string]string{}, Disclosed: map[string]string{}}
+	s := &State{Chars: map[string]*CharState{}, Where: map[string]string{}, Disclosed: map[string]string{}, Canon: map[string][]Detail{}}
 	for _, ch := range c.Characters {
 		s.Chars[ch.ID] = &CharState{KnownName: ch.Known, NameAt: -1}
 	}
@@ -212,6 +213,12 @@ type (
 		PlanID  string   `json:"plan_id"`
 		Talked  []string `json:"talked"`
 		Learned []string `json:"learned"`
+	}
+	DetailEstablished struct {
+		About  string `json:"about"`
+		Text   string `json:"text"`
+		Source string `json:"source"` // who said it
+		Told   bool   `json:"told"`   // said to the attaché
 	}
 	PlaceFound struct {
 		Place Place `json:"place"`
@@ -374,6 +381,17 @@ func (s *State) Apply(e Event) error {
 		s.Scene = nil
 		s.Interro = &Interrogation{Active: true}
 		s.Detentions++
+	case "DetailEstablished":
+		var p DetailEstablished
+		dec(&p)
+		d := Detail{Text: p.Text, Source: p.Source, KnownBy: []string{p.About}}
+		if p.Source != p.About {
+			d.KnownBy = append(d.KnownBy, p.Source)
+		}
+		if p.Told {
+			d.KnownBy = append(d.KnownBy, Attache)
+		}
+		s.Canon[p.About] = append(s.Canon[p.About], d)
 	case "PlaceFound":
 		var p PlaceFound
 		dec(&p)
@@ -447,4 +465,26 @@ func contains(xs []string, x string) bool {
 		}
 	}
 	return false
+}
+
+// Attache stands for the player in knowledge lists.
+const Attache = "attaché"
+
+// Detail is something established as true in play: invented by a character, checked against
+// everything already true, and permanent from then on. Only some people know it.
+type Detail struct {
+	Text    string   `json:"text"`
+	Source  string   `json:"source"`
+	KnownBy []string `json:"known_by"`
+}
+
+// DetailsKnownBy lists what one person knows of the established truths about another.
+func (s *State) DetailsKnownBy(about, knower string) []string {
+	var out []string
+	for _, d := range s.Canon[about] {
+		if knower == about || contains(d.KnownBy, knower) {
+			out = append(out, d.Text)
+		}
+	}
+	return out
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -34,13 +35,13 @@ func (t *Tx) Talk(ctx context.Context, id, text string) error {
 	if r.Pitch != nil && r.Pitch.Made && !t.S.Chars[id].Recruited {
 		return t.pitch(ctx, id, r.Pitch.Lever)
 	}
-	t.applyReply(id, r)
+	t.applyReply(ctx, id, r)
 	return nil
 }
 
 // applyReply turns a character's structured reply into events. Anything the engine didn't
 // authorize (facts they don't hold or haven't earned, oversized trust swings) is dropped.
-func (t *Tx) applyReply(id string, r npcReply) {
+func (t *Tx) applyReply(ctx context.Context, id string, r npcReply) {
 	ch, cs := t.C.Char(id), t.S.Chars[id]
 	reply := strings.TrimSpace(r.Reply)
 	if !cs.KnownName && !r.ToldName {
@@ -68,6 +69,7 @@ func (t *Tx) applyReply(id string, r npcReply) {
 			}
 		}
 	}
+	t.establish(ctx, id, r.NewDetails)
 	for _, c := range r.Claims {
 		if strings.TrimSpace(c.Text) != "" && len(cs.Claims) < 40 {
 			t.emit("ClaimMade", ClaimMade{Char: id, Claim: Claim{Topic: c.Topic, Text: c.Text, True: c.True}})
@@ -150,7 +152,7 @@ func (t *Tx) pitch(ctx context.Context, id, lever string) error {
 		}
 		t.notice = append(t.notice, "The pitch failed.")
 	}
-	t.applyReply(id, r)
+	t.applyReply(ctx, id, r)
 	if !ok {
 		t.emit("Reported", CharFlag{Char: id})
 		if !ch.Informant {
@@ -289,4 +291,73 @@ func unname(reply string, ch *Character) string {
 		reply = strings.ReplaceAll(reply, " "+n+" ", " "+subj+" ")
 	}
 	return reply
+}
+
+const maxCanon = 30
+
+// establish turns details a character just invented into permanent truth, if the canon keeper
+// agrees they fit. The speaker and the attaché (who heard it) know them; nobody else does.
+func (t *Tx) establish(ctx context.Context, speaker string, nd []newDetail) {
+	byAbout := map[string][]string{}
+	for i, d := range nd {
+		if i >= 2 {
+			break
+		}
+		text := truncate(strings.TrimSpace(d.Text), 240)
+		about := t.resolvePerson(speaker, d.About)
+		if text == "" || about == "" || len(t.S.Canon[about]) >= maxCanon {
+			continue
+		}
+		byAbout[about] = append(byAbout[about], text)
+	}
+	abouts := make([]string, 0, len(byAbout))
+	for a := range byAbout {
+		abouts = append(abouts, a)
+	}
+	sort.Strings(abouts)
+	for _, about := range abouts {
+		proposed := byAbout[about]
+		out, err := t.AI.Call(ctx, canonRequest(t, about, proposed))
+		if err != nil {
+			continue // an unchecked detail simply isn't kept
+		}
+		var r canonReply
+		if json.Unmarshal(out, &r) != nil {
+			continue
+		}
+		for _, d := range r.Decisions {
+			if !d.Accept || d.Index < 0 || d.Index >= len(proposed) {
+				continue
+			}
+			text := truncate(strings.TrimSpace(d.Text), 240)
+			if text == "" {
+				text = proposed[d.Index]
+			}
+			t.emit("DetailEstablished", DetailEstablished{About: about, Text: text, Source: speaker, Told: true})
+		}
+	}
+}
+
+// resolvePerson maps how a speaker referred to someone ("self", a name, a descriptor) to a
+// character, but only someone the speaker can see or knows about.
+func (t *Tx) resolvePerson(speaker, ref string) string {
+	ref = strings.ToLower(strings.TrimSpace(ref))
+	if ref == "" || ref == "self" || ref == "me" || ref == "myself" {
+		return speaker
+	}
+	me := t.C.Char(speaker)
+	for _, ch := range t.C.Characters {
+		if ch.ID == speaker {
+			continue
+		}
+		visible := t.S.Scene != nil && hasStr(t.S.Scene.Present, ch.ID)
+		if !visible && me.KnowsAbout(ch.ID) == nil {
+			continue
+		}
+		name := strings.ToLower(ch.Name)
+		if strings.Contains(ref, name) || strings.Contains(name, ref) && len(ref) > 3 || strings.Contains(ref, strings.ToLower(ch.Descriptor)) {
+			return ch.ID
+		}
+	}
+	return ""
 }

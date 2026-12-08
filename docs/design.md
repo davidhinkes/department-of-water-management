@@ -112,3 +112,22 @@ Some things everyone in a scene shares; most things they don't.
     past conversations, as before.
 - A character uses a name only if their own knowledge includes it. Until the attaché learns a
   character's name, the engine also strips it from their stage directions (L2).
+
+## The canon: innate truth, revealed unevenly, extended in play (Dec 2026)
+
+Every person has a God's-eye truth. Part of it is written (content: role, personality, secrets,
+facts, what they know of others). The rest grows in play:
+
+1. When a character invents something new and specific while talking (a sister in Tampere, a
+   summer cottage, an old feud), their reply lists it in `new_details`, about themselves or
+   someone they can see or know.
+2. A canon-keeper call, which sees the person's whole truth (secrets included), accepts each
+   detail only if it fits everything already true, adds something, and isn't espionage
+   (intelligence is fixed and can't be invented).
+3. Accepted details become `DetailEstablished` events: permanent truth. They are known
+   asymmetrically: by the person they're about, by whoever said them, and by the attaché if
+   said to him. Each character's prompt carries the truths about them, and only the details
+   about others that they personally know.
+4. The attaché's files list the personal details he's heard.
+
+At most two proposals a line, 30 established details a person.
