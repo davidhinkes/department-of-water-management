@@ -520,6 +520,13 @@ function hq(v: View, m: HTMLElement) {
   }
   m.append(h("h2", { class: "section" }, "Cables"));
   for (const c of v.cables) m.append(h("div", { class: "cable" }, h("div", { class: "cable-head" }, "FROM: HQ  ·  " + c.when.toUpperCase()), h("div", {}, c.text)));
+  m.append(h("button", { class: "ghost wide", onclick: () => {
+    if (!confirm("Request a new posting? This tour ends here and you start over from 3 January 1977.")) return;
+    localStorage.removeItem("dwm.game");
+    localStorage.removeItem("dwm.howto");
+    gameId = ""; view = null; tab = "town"; talkingTo = ""; openFile = ""; drafts = {}; lastNotices = null;
+    render();
+  } }, "Request a new posting (start over)"));
 }
 
 // --- interrogation and ending ---
