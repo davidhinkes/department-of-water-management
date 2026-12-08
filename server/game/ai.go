@@ -175,15 +175,7 @@ HOW TO FILL THE RESPOND TOOL
 		if ce := t.C.CircuitEvent(sc.PlanID); ce != nil {
 			fmt.Fprintf(&u, "This event is hosted by %s.\n", ce.Host)
 		}
-		var others []string
-		for _, o := range sc.Present {
-			if o != id {
-				others = append(others, t.C.Char(o).Name)
-			}
-		}
-		if len(others) > 0 {
-			fmt.Fprintf(&u, "Also here: %s.\n", strings.Join(others, ", "))
-		}
+		u.WriteString(roomRoster(t, id))
 	}
 	fmt.Fprintf(&u, "\nYOUR RELATIONSHIP WITH THE ATTACHÉ: %s\n", trustWords(cs.Trust))
 	if !cs.KnownName {
@@ -456,4 +448,37 @@ Fill in:
 		"tags":   map[string]any{"type": "array", "items": str()},
 		"reason": str(),
 	}, "exists", "name", "desc", "open", "tags")}
+}
+
+// roomRoster tells a character exactly who is in the room, so everyone sees the same room.
+// Each person is described the way the attaché sees them (their descriptor), with a name only
+// if this character would know it (they're connected, or the attaché knows it too). Anyone
+// not listed is not here.
+func roomRoster(t *Tx, id string) string {
+	sc := t.S.Scene
+	me := t.C.Char(id)
+	var b strings.Builder
+	b.WriteString("\nWHO IS IN THE ROOM (this list is complete; everyone here can see everyone else):\n")
+	b.WriteString("- the attaché, talking to you\n")
+	n := 0
+	for _, o := range sc.Present {
+		if o == id {
+			continue
+		}
+		ch := t.C.Char(o)
+		line := ch.Descriptor
+		if hasStr(me.Ties, o) || hasStr(ch.Ties, id) || t.S.Chars[o].KnownName {
+			line = fmt.Sprintf("%s, %s", ch.Name, ch.Descriptor)
+		}
+		if sc.Talked[o] {
+			line += " (the attaché has been talking with them too)"
+		}
+		fmt.Fprintf(&b, "- %s\n", line)
+		n++
+	}
+	if n == 0 {
+		b.WriteString("- nobody else you know; only staff and strangers in the background\n")
+	}
+	b.WriteString("Staff and anonymous strangers may be in the background, but never give them names or let them do anything that matters. Don't say that anyone else is here, has just left or is about to arrive. When you mention someone in the room, describe them the way the list does, so the attaché knows who you mean.\n")
+	return b.String()
 }

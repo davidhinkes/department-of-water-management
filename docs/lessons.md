@@ -15,6 +15,7 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L6 | A CSS class name collided | rule |
 | L7 | The end-of-tour screen crashed with a score of 0 | test + client guard |
 | L8 | The tab bar jumped up and down on phones | layout rule + `scripts/overlaps.py` |
+| L9 | Characters described people who weren't in the room | test `TestCharactersSeeTheSameRoom` |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -67,3 +68,12 @@ iPhone, Safari's own toolbar and the keyboard move fixed elements, and the show/
 pop. Game screens are now one column exactly the screen's height (top bar, scrolling middle,
 tab bar), with nothing floating, and the hide-on-focus code is gone. `scripts/overlaps.py`
 walks every screen at 390px and 320px and fails on overlapping text or controls.
+
+## L9. Characters described people who weren't in the room (Dec 2026, David)
+
+Characters talked about others in the room who didn't match the list on screen. Their prompt
+named the others only by real name (which the player often doesn't know) and never said the
+list was complete, so the model filled the room with its own extras. Now every character gets
+the full roster as the player sees it: each person by their descriptor, with a name only if
+the speaker would know it, which of them the attaché has also talked to, and a rule that no
+one else is present, arriving or just leaving. Background staff and strangers stay nameless.

@@ -518,3 +518,21 @@ func TestAnAcceptedInvitationYouSkipIsMissed(t *testing.T) {
 		t.Fatalf("an accepted invitation you skip is missed, got %s", st)
 	}
 }
+
+func TestCharactersSeeTheSameRoom(t *testing.T) {
+	h := newHarness(t)
+	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "place", Place: "torni", Name: "Torni", Present: []string{"harmon", "halme", "salo"}}))
+	tx, _ := NewTx(h.c, h.log, h.ai)
+	p := npcRequest(tx, "harmon", "").Prompt
+	for _, want := range []string{"the man in the gray overcoat", "Raimo Salo, the Torni bartender", "this list is complete"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("roster missing %q", want)
+		}
+	}
+	if strings.Contains(p, "Tapio Halme") {
+		t.Error("Harmon has no way to know the man in the gray overcoat's name")
+	}
+	if strings.Contains(p, "harmon,") || strings.Contains(p, "Bill Harmon,") {
+		t.Error("a character shouldn't be listed as someone else in their own room")
+	}
+}
