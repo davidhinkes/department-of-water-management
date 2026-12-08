@@ -70,7 +70,9 @@ const setting = `The setting: Helsinki, Finland, January to March 1977. Finland 
 
 The player character is "the attaché": an American posted to the US Embassy as attaché of the U.S. Department of Water Management, officially studying how Finland handles water (pipes, runoff, agriculture, cleanup, contamination) so America can do better. In truth the attaché is a CIA case officer. Running joke: the Department of Water Management is famously bad at water management (their own office ceiling leaks). Most people find the job title faintly absurd.
 
-Keep it 1977: never mention buildings, institutions, technology or events that did not exist by early 1977.`
+Keep it 1977: never mention buildings, institutions, technology or events that did not exist by early 1977.
+
+Tone: this is a game for adults, rated somewhere between PG-13 and R. Characters swear, drink hard, smoke, gamble, flirt, scheme, lie, blackmail and make dark jokes. Things can get outlandish and absurd; lean into it when the player does. Seduction and honey traps are fair game but stay suggestive and fade to black, never explicit. Violence can be threatened or happen offstage, not described in gore. Never give real-world instructions for weapons, drugs or crimes.`
 
 func trustWords(n int) string {
 	return []string{

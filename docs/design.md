@@ -65,3 +65,11 @@ leaves out.
 - **Peg replaces proposals.** A new proposal withdraws the unconfirmed one.
 - **Debrief.** The end screen lists what HQ wanted and you never found, and who knew it.
 - **Interrogations.** A first detention never ends in expulsion; expulsion needs a second one.
+
+## Audience and tone
+
+For adults, PG-13 to R. Characters swear, drink, smoke, gamble, flirt, scheme and make dark
+jokes, and the game is happy to get outlandish when the player pushes it. Seduction and honey
+traps stay suggestive and fade to black. Violence is threatened or offstage, never gory. No
+real-world instructions for weapons, drugs or crimes. The rule lives in the shared `setting`
+prompt, so every character, Peg and the interrogator follow it.

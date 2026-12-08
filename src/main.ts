@@ -187,6 +187,7 @@ function title() {
   app.append(
     h("div", { class: "title" },
       h("div", { class: "stamp" }, "Helsinki · 1977"),
+      h("div", { class: "rating" }, "For adults: drink, smoke, vice and bad decisions"),
       h("h1", {}, h("span", { class: "dept" }, "Department of"), h("span", { class: "water" }, "Water Management")),
       h("p", { class: "lede" }, "You are the American attaché for water management, here to study Finnish pipes, runoff and lakes. You know nothing about any of it. You are, in fact, with the CIA."),
       h("div", { class: "title-actions" },

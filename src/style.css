@@ -240,3 +240,5 @@ body.kb #app.fill .main.chat { padding-bottom: 8px; }
   .people { grid-template-columns: repeat(2, 1fr); }
   .places { gap: 8px; }
 }
+
+.rating { font-family: var(--display); font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; color: var(--frost); opacity: .8; }

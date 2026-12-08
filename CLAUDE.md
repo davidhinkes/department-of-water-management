@@ -60,6 +60,7 @@ per interrogation answer, and an occasional memory summary when leaving a scene.
 
 - Model text reaches the page only through `textContent` (the `h()` helper). `html` is only
   for our own SVG.
+- Audience: adults, PG-13 to R (see docs/design.md, "Audience and tone").
 - Visual style: Helsinki winter. Night blue, snow, amber window light, copper-green domes,
   Josefin Sans display, Source Serif body, Special Elite for cables and files.
 - Numbers in the engine (odds, costs, suspicion) are first drafts for tuning.
