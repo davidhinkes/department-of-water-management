@@ -38,6 +38,7 @@ let tab: "town" | "desk" | "calendar" | "files" | "hq" = "town";
 let pending: { where: "talk" | "peg" | "answer"; text: string } | null = null; // a line on its way
 let drafts: Record<string, string> = {}; // unsent text per composer, kept across renders and errors
 let lastNotices: { who: string; items: string[] } | null = null;
+let calView: "mine" | "invites" = "mine";
 let talkingTo = ""; // handle of the person in the open conversation
 let openFile = "";
 let busy = false;
@@ -272,7 +273,8 @@ function town(v: View, m: HTMLElement) {
       h("button", { class: "ghost small", onclick: () => { localStorage.setItem("dwm.howto", "1"); render(); } }, "Got it")));
   }
   m.append(h("h2", { class: "section" }, `Where to, this ${SLOTS[v.slot].toLowerCase()}?`));
-  const now = v.plans.filter((p) => p.now && (p.status === "confirmed" || p.status === "invited"));
+  const now = v.plans.filter((p) => p.now && (p.status === "confirmed" || p.status === "accepted"));
+  const openNow = v.plans.filter((p) => p.now && p.status === "invited");
   const booked = now.find((p) => p.status === "confirmed");
   const goPlace = (id: string) => {
     if (booked && !confirm(`You have "${booked.title}" right now. Skip it?`)) return;
@@ -285,6 +287,13 @@ function town(v: View, m: HTMLElement) {
       h("div", { class: "card-body" }, p.venue),
       p.assessment ? h("div", { class: "assess" + (/front|KGB/.test(p.assessment) ? " warn" : "") }, p.assessment) : null,
       h("div", { class: "row go-row" }, h("span", { class: "go" }, "Go now →"))));
+  }
+  for (const p of openNow) {
+    m.append(h("button", { class: "card event-now open-invite", onclick: () => act({ action: "attend", plan: p.id }, "On your way…") },
+      h("div", { class: "kicker" }, `Happening now · ${p.host}`),
+      h("div", { class: "card-title" }, p.title),
+      p.assessment ? h("div", { class: "assess" + (/front|KGB/.test(p.assessment) ? " warn" : "") }, p.assessment) : null,
+      h("div", { class: "row go-row" }, h("span", { class: "go" }, "Turn up uninvited →"))));
   }
   const grid = h("div", { class: "places" });
   for (const p of v.places.filter((p) => !p.found)) {
@@ -407,7 +416,7 @@ function desk(v: View, m: HTMLElement) {
 function planCard(p: Plan) {
   const tags = [p.discreet && "discreet", p.illicit && "off the books", p.size].filter(Boolean) as string[];
   return h("div", { class: "plan " + p.status },
-    h("div", { class: "kicker" }, p.kind === "meeting" ? "Meeting" : p.kind === "invitation" ? `Invitation · ${p.host}` : "Event"),
+    h("div", { class: "kicker" }, p.kind === "meeting" ? "Meeting" : p.kind === "invitation" ? `${p.status === "accepted" ? "You're going" : "Invitation"} · ${p.host}` : "Event"),
     h("div", { class: "card-title" }, p.title),
     h("div", { class: "card-when" }, p.when),
     h("div", { class: "card-body" }, p.venue),
@@ -418,15 +427,21 @@ function planCard(p: Plan) {
     ...(p.learned_texts || []).map((t) => h("div", { class: "learned-line" }, t)),
     p.status === "proposed" ? h("div", { class: "row" }, h("button", { class: "primary", onclick: () => act({ action: "confirm", plan: p.id }) }, "Confirm"), h("button", { class: "ghost", onclick: () => act({ action: "cancel", plan: p.id }) }, "Scrap it")) : null,
     p.status === "confirmed" && !p.now ? h("button", { class: "ghost small", onclick: () => confirm("Cancel? You get half the money back.") && act({ action: "cancel", plan: p.id }) }, "Cancel") : null,
+    p.status === "invited" ? h("div", { class: "row" }, h("button", { class: "primary", onclick: () => act({ action: "rsvp_yes", plan: p.id }) }, "I'll go")) : null,
+    p.status === "accepted" && !p.now ? h("button", { class: "ghost small", onclick: () => act({ action: "rsvp_no", plan: p.id }) }, "Not going after all") : null,
   );
 }
 
 // --- calendar ---
 
 function calendar(v: View, m: HTMLElement) {
-  m.append(h("h2", { class: "section" }, "The calendar"));
-  const upcoming = v.plans.filter((p) => ["proposed", "confirmed", "invited"].includes(p.status) && (p.day > v.day || (p.day === v.day && p.slot >= v.slot))).sort((a, b) => a.day - b.day || a.slot - b.slot);
-  if (!upcoming.length) m.append(h("p", { class: "empty" }, "Nothing booked. Ask Peg to set something up."));
+  const isUpcoming = (p: Plan) => p.day > v.day || (p.day === v.day && p.slot >= v.slot);
+  const invites = v.plans.filter((p) => p.status === "invited" && isUpcoming(p));
+  const seg = (id: typeof calView, label: string) => h("button", { class: "seg" + (calView === id ? " on" : ""), onclick: () => { calView = id; render(); } }, label);
+  m.append(h("div", { class: "segs" }, seg("mine", "My calendar"), seg("invites", `Invitations${invites.length ? ` (${invites.length})` : ""}`)));
+  if (calView === "invites") return invitations(v, m, invites);
+  const upcoming = v.plans.filter((p) => ["proposed", "confirmed", "accepted"].includes(p.status) && isUpcoming(p)).sort((a, b) => a.day - b.day || a.slot - b.slot);
+  if (!upcoming.length) m.append(h("p", { class: "empty" }, "Nothing on your calendar. Ask Peg to set something up, or say yes to an invitation."));
   let lastDay = -1;
   for (const p of upcoming) {
     if (p.day !== lastDay) {
@@ -436,13 +451,26 @@ function calendar(v: View, m: HTMLElement) {
     }
     m.append(planCard(p));
   }
-  const past = v.plans.filter((p) => ["done", "missed", "lapsed"].includes(p.status) && p.kind !== "invitation" || p.status === "done").sort((a, b) => b.day - a.day || b.slot - a.slot);
+  const past = v.plans.filter((p) => ["done", "missed"].includes(p.status) || (p.status === "lapsed" && p.kind !== "invitation")).sort((a, b) => b.day - a.day || b.slot - a.slot);
   if (past.length) {
     m.append(h("h3", { class: "section small" }, "Past"));
     for (const p of past) {
       if (p.status === "done") m.append(planCard(p));
       else m.append(h("div", { class: "past" }, h("span", {}, p.title), h("span", { class: "muted" }, `${p.when} · ${{ missed: "missed", lapsed: "never confirmed" }[p.status] || p.status}`)));
     }
+  }
+}
+
+function invitations(v: View, m: HTMLElement, invites: Plan[]) {
+  m.append(h("p", { class: "hint" }, "Events other people are hosting. They go on your calendar only if you say you'll go, though you can still turn up on the night."));
+  if (!invites.length) m.append(h("p", { class: "empty" }, "No open invitations."));
+  let lastDay = -1;
+  for (const p of invites.sort((a, b) => a.day - b.day || a.slot - b.slot)) {
+    if (p.day !== lastDay) {
+      lastDay = p.day;
+      m.append(h("h3", { class: "dayhead" }, p.day === v.day ? "Today" : p.day === v.day + 1 ? "Tomorrow" : p.when.split(",")[0]));
+    }
+    m.append(planCard(p));
   }
 }
 

@@ -59,7 +59,7 @@ type Plan struct {
 	Cost       int      `json:"cost"`
 	Host       string   `json:"host,omitempty"`
 	Assessment string   `json:"assessment,omitempty"`
-	Status     string   `json:"status"`            // proposed | confirmed | invited | cancelled | withdrawn | lapsed | done | missed | declined
+	Status     string   `json:"status"`            // proposed | confirmed | invited | accepted | cancelled | withdrawn | lapsed | done | missed | declined
 	Talked     []string `json:"talked,omitempty"`  // after it happened: who you spoke to
 	Learned    []string `json:"learned,omitempty"` // and what you learned ("char:fact")
 	Attendees  []string `json:"attendees,omitempty"`

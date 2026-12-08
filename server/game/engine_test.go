@@ -270,7 +270,11 @@ func TestInvitationsCanBeAttendedOrLetPass(t *testing.T) {
 	c1 := h.state().Plan("c1")
 	c2 := h.state().Plan("c2")
 	if c1 == nil || c1.Status != "invited" || c1.Assessment == "" {
-		t.Fatal("other organizations' events should arrive as invitations with HQ's assessment")
+		t.Fatal("other organizations' events should arrive as open invitations with HQ's assessment")
+	}
+	h.must(func(tx *Tx) error { return tx.RSVP("c1", true) })
+	if h.state().Plan("c1").Status != "accepted" {
+		t.Fatal("saying you'll go should put the invitation on your calendar")
 	}
 	for {
 		s := h.state()
@@ -494,5 +498,23 @@ func TestYouMeetPeopleByTalkingNotByBeingInTheRoom(t *testing.T) {
 		if p.ID == Handle(s, "salo") {
 			t.Fatal("someone you never spoke to shouldn't have a file")
 		}
+	}
+}
+
+func TestAnAcceptedInvitationYouSkipIsMissed(t *testing.T) {
+	h := newHarness(t)
+	c1 := *h.state().Plan("c1")
+	h.must(func(tx *Tx) error { return tx.RSVP("c1", true) })
+	h.must(func(tx *Tx) error { return tx.RSVP("c1", false) })
+	h.must(func(tx *Tx) error { return tx.RSVP("c1", true) })
+	for {
+		s := h.state()
+		if before(c1.Day, c1.Slot, s.Day, s.Slot) {
+			break
+		}
+		h.must(func(tx *Tx) error { return tx.Wait() })
+	}
+	if st := h.state().Plan("c1").Status; st != "missed" {
+		t.Fatalf("an accepted invitation you skip is missed, got %s", st)
 	}
 }

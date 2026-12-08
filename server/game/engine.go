@@ -114,7 +114,7 @@ func (t *Tx) advance() {
 			continue
 		}
 		switch p.Status {
-		case "confirmed":
+		case "confirmed", "accepted":
 			t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "missed"})
 		case "invited":
 			t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "declined"})
@@ -281,7 +281,7 @@ func (t *Tx) Attend(planID string) error {
 		return rule("Leave first.")
 	}
 	p := t.S.Plan(planID)
-	if p == nil || (p.Status != "confirmed" && p.Status != "invited") {
+	if p == nil || (p.Status != "confirmed" && p.Status != "invited" && p.Status != "accepted") {
 		return rule("Nothing like that is booked.")
 	}
 	if p.Day != t.S.Day || p.Slot != t.S.Slot {
@@ -764,4 +764,28 @@ func placesPtr(c *Content) []*Place {
 		out[i] = &c.Places[i]
 	}
 	return out
+}
+
+// RSVP puts an invitation on your calendar (going=true) or takes it off again. Your calendar
+// holds only what you've committed to; open invitations live in their own list.
+func (t *Tx) RSVP(id string, going bool) error {
+	if err := t.live(); err != nil {
+		return err
+	}
+	p := t.S.Plan(id)
+	if p == nil || p.Kind != "invitation" {
+		return rule("No such invitation.")
+	}
+	if !before(t.S.Day, t.S.Slot, p.Day, p.Slot) && !(p.Day == t.S.Day && p.Slot == t.S.Slot) {
+		return rule("That's over.")
+	}
+	switch {
+	case going && p.Status == "invited":
+		t.emit("PlanStatus", PlanStatus{ID: id, Status: "accepted"})
+	case !going && p.Status == "accepted":
+		t.emit("PlanStatus", PlanStatus{ID: id, Status: "invited"})
+	default:
+		return rule("Nothing to change.")
+	}
+	return nil
 }

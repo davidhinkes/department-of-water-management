@@ -276,6 +276,10 @@ func (s *server) act(w http.ResponseWriter, r *http.Request) {
 		err = tx.Confirm(a.Plan)
 	case "cancel":
 		err = tx.Cancel(a.Plan)
+	case "rsvp_yes":
+		err = tx.RSVP(a.Plan, true)
+	case "rsvp_no":
+		err = tx.RSVP(a.Plan, false)
 	case "note":
 		err = tx.Note(a.Char, a.Text)
 	case "answer":

@@ -296,18 +296,18 @@ Plan fields:
 		dt := t.C.Date(d)
 		fmt.Fprintf(&u, "%d: %s %d %s\n", d, dt.Weekday(), dt.Day(), dt.Month())
 	}
-	u.WriteString("\nBOOKED OR PROPOSED BY YOU:\n")
+	u.WriteString("\nTHE ATTACHÉ'S CALENDAR (booked, proposed, or invitations accepted):\n")
 	n := 0
 	for _, p := range t.S.Plans {
-		if (p.Status == "confirmed" || p.Status == "proposed") && p.Kind != "invitation" {
-			fmt.Fprintf(&u, "- %s (%s, %s)\n", p.Title, t.When(p.Day, p.Slot), p.Status)
+		if p.Status == "confirmed" || p.Status == "proposed" || p.Status == "accepted" {
+			fmt.Fprintf(&u, "- %s (%s, %s)\n", p.Title, t.When(p.Day, p.Slot), map[string]string{"accepted": "invitation the attaché accepted"}[p.Status]+p.Status)
 			n++
 		}
 	}
 	if n == 0 {
 		u.WriteString("- nothing\n")
 	}
-	u.WriteString("\nINVITATIONS FROM OTHER ORGANIZATIONS (the attaché decides whether to go; you may pass on HQ's assessment as written, nothing more):\n")
+	u.WriteString("\nOPEN INVITATIONS FROM OTHER ORGANIZATIONS, not on the calendar unless the attaché accepts (you may pass on HQ's assessment as written, nothing more):\n")
 	n = 0
 	for _, p := range t.S.Plans {
 		if p.Status == "invited" && p.Day >= t.S.Day {

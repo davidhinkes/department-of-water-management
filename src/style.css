@@ -377,3 +377,8 @@ textarea::placeholder, input::placeholder { font-style: italic; }
 .elsewhere .row { flex-wrap: nowrap; margin-top: 0; }
 .elsewhere input { flex: 1; min-width: 0; }
 .elsewhere .primary { flex: none; padding: 9px 16px; min-height: 44px; }
+
+.segs { display: flex; border: 1px solid var(--amber-dim); border-radius: 3px; overflow: hidden; margin-bottom: 12px; }
+.seg { flex: 1; padding: 10px 8px; font-family: var(--sc); font-weight: 600; font-size: 1.02rem; letter-spacing: .05em; color: var(--frost); min-height: 44px; }
+.seg.on { background: var(--amber); color: var(--ink); }
+.open-invite { border-left-color: var(--frost); opacity: .92; }

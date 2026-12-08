@@ -85,3 +85,11 @@ the map under "Places you've found." Private homes, offices and embassies need a
 
 Files now show a contact log instead of transcripts: each time you talked, where, how much,
 whether you learned their name, and what came out of it.
+
+## Calendar vs. invitations (Dec 2026)
+
+The calendar holds only what you've committed to: your bookings (proposed and confirmed) and
+invitations you accepted. Other organizations' events are a separate list, Invitations, where
+you say "I'll go" (status `accepted`, onto the calendar) or change your mind. An accepted
+invitation you skip is missed; an open one just passes. You can still turn up uninvited when
+one is happening now. The morning briefing lists only what's on your calendar.

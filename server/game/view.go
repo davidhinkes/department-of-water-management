@@ -280,7 +280,7 @@ func briefing(c *Content, s *State) *Briefing {
 	}
 	b := &Briefing{Day: s.Day, Date: DateLabel(c, s.Day), Today: []string{}, Cables: []string{}, Signs: []string{}}
 	for _, p := range s.Plans {
-		if p.Day == s.Day && (p.Status == "confirmed" || p.Status == "invited") {
+		if p.Day == s.Day && (p.Status == "confirmed" || p.Status == "accepted") {
 			what := "your " + p.Kind
 			if p.Kind == "invitation" {
 				what = "invitation from " + p.Host
