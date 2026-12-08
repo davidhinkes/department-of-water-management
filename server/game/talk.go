@@ -70,6 +70,9 @@ func (t *Tx) applyReply(ctx context.Context, id string, r npcReply) {
 		}
 	}
 	t.establish(ctx, id, r.NewDetails)
+	if r.Introduce != nil {
+		t.introduce(id, r.Introduce.Who, r.Introduce.When)
+	}
 	for _, c := range r.Claims {
 		if strings.TrimSpace(c.Text) != "" && len(cs.Claims) < 40 {
 			t.emit("ClaimMade", ClaimMade{Char: id, Claim: Claim{Topic: c.Topic, Text: c.Text, True: c.True}})
@@ -360,4 +363,61 @@ func (t *Tx) resolvePerson(speaker, ref string) string {
 		}
 	}
 	return ""
+}
+
+// introduce makes a character's offer to introduce the attaché real. They can only introduce
+// someone they actually know. If that person is here, it happens now and the attaché learns
+// their name; otherwise the meeting goes on the attaché's calendar, arranged by the speaker.
+func (t *Tx) introduce(speaker, ref, when string) {
+	who := t.resolvePerson(speaker, ref)
+	me := t.C.Char(speaker)
+	if who == "" || who == speaker || me.KnowsAbout(who) == nil || !me.KnowsAbout(who).Name {
+		return
+	}
+	target := t.C.Char(who)
+	if t.S.Scene != nil && hasStr(t.S.Scene.Present, who) {
+		if !t.S.Chars[who].KnownName {
+			t.emit("NameLearned", CharFlag{Char: who})
+		}
+		t.emit("Introduced", struct{ Char, By string }{who, speaker})
+		t.notice = append(t.notice, fmt.Sprintf("%s introduces you to %s.", displayName(t, speaker), target.Name))
+		return
+	}
+	for _, p := range t.S.Plans {
+		if p.ArrangedBy == speaker && hasStr(p.Invitees, who) && (p.Status == "confirmed") {
+			return // already arranged
+		}
+	}
+	// The next evening that's free, where the speaker is now (or the Torni if that's closed).
+	day, slot := t.S.Day+1, 2
+	for t.busy(day, slot) && day < t.C.Days()-1 {
+		day++
+	}
+	if day >= t.C.Days() {
+		return
+	}
+	venue := "Hotel Torni bar"
+	if t.S.Scene != nil && t.S.Scene.Kind == "place" {
+		if pl := t.place(t.S.Scene.Place); pl != nil && pl.OpenAt(slot) {
+			venue = pl.Name
+		}
+	}
+	if !t.S.Chars[who].KnownName {
+		t.emit("NameLearned", CharFlag{Char: who})
+	}
+	t.emit("Introduced", struct{ Char, By string }{who, speaker})
+	p := Plan{ID: fmt.Sprintf("p%d", len(t.S.Plans)+1), Kind: "meeting", Title: fmt.Sprintf("Introduction to %s", target.Name), Day: day, Slot: slot, Venue: fmt.Sprintf("%s. %s said they'd bring %s along.", venue, displayName(t, speaker), target.Name), Invitees: []string{who}, Size: "small", Status: "proposed", ArrangedBy: speaker}
+	t.emit("PlanProposed", PlanProposed{Plan: p})
+	t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "confirmed"})
+	t.notice = append(t.notice, fmt.Sprintf("%s will introduce you to %s, %s. It's on your calendar.", displayName(t, speaker), target.Name, t.When(day, slot)))
+}
+
+// busy reports whether the attaché already has something booked then.
+func (t *Tx) busy(day, slot int) bool {
+	for _, p := range t.S.Plans {
+		if p.Day == day && p.Slot == slot && (p.Status == "confirmed" || p.Status == "accepted") {
+			return true
+		}
+	}
+	return false
 }

@@ -607,3 +607,33 @@ func TestDetailsOnlyAboutPeopleTheSpeakerKnows(t *testing.T) {
 		t.Fatalf("Harmon knows Raimo, got %q", got)
 	}
 }
+
+func TestIntroductionsAreRealAndOnlyToPeopleTheyKnow(t *testing.T) {
+	h := newHarness(t)
+	h.ai = fakeAI{role: "npc", out: npcReply{Reply: "I'll bring Bill by tomorrow.", Introduce: &struct {
+		Who  string `json:"who"`
+		When string `json:"when"`
+	}{"Bill Harmon", "later"}}}
+	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "place", Place: "torni", Name: "Hotel Torni bar", Present: []string{"salo"}}))
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Know anyone fun?") })
+	s := h.state()
+	var intro *Plan
+	for _, p := range s.Plans {
+		if p.ArrangedBy == "salo" {
+			intro = p
+		}
+	}
+	if intro == nil || intro.Status != "confirmed" || !hasStr(intro.Invitees, "harmon") || !s.Chars["harmon"].KnownName {
+		t.Fatalf("the bartender's introduction should be on the calendar: %+v", intro)
+	}
+	// A made-up person can't be introduced.
+	h.ai = fakeAI{role: "npc", out: npcReply{Reply: "The lady in the green dress!", Introduce: &struct {
+		Who  string `json:"who"`
+		When string `json:"when"`
+	}{"the lady in the green dress", "later"}}}
+	n := len(h.state().Plans)
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Anyone else?") })
+	if len(h.state().Plans) != n {
+		t.Fatal("nobody can introduce a person who doesn't exist")
+	}
+}

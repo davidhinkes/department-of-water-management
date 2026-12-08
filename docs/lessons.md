@@ -16,6 +16,7 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L7 | The end-of-tour screen crashed with a score of 0 | test + client guard |
 | L8 | The tab bar jumped up and down on phones | layout rule + `scripts/overlaps.py` |
 | L9 | Characters described people who weren't in the room | test `TestCharactersSeeTheSameRoom` |
+| L10 | The bartender promised a woman who doesn't exist | test `TestIntroductionsAreRealAndOnlyToPeopleTheyKnow` |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -77,3 +78,13 @@ list was complete, so the model filled the room with its own extras. Now every c
 the full roster as the player sees it: each person by their descriptor, with a name only if
 the speaker would know it, which of them the attaché has also talked to, and a rule that no
 one else is present, arriving or just leaving. Background staff and strangers stay nameless.
+
+## L10. The bartender promised a woman who doesn't exist (Dec 2026, David)
+
+The bartender offered to introduce "a lady in a green dress," and she never appeared: the model
+invented her, and nothing in the engine could make that promise real. Introductions are now an
+engine action (`introduce`): a character can only introduce someone they actually know. If the
+person is in the room it happens on the spot (the attaché learns the name); otherwise a meeting
+goes on the calendar, arranged by the speaker, who comes along, and the person is very likely
+to show (85%). The prompt forbids mentioning or promising anyone outside the character's lists.
+Rule: any promise a character can make must map to something the engine can keep.

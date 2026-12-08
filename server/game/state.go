@@ -28,20 +28,21 @@ type Claim struct {
 }
 
 type CharState struct {
-	Trust       int      `json:"trust"`
-	Met         bool     `json:"met"`
-	KnownName   bool     `json:"known_name"`
-	Recruited   bool     `json:"recruited"`
-	Reported    bool     `json:"reported"`
-	Rumor       int      `json:"rumor"` // how much they've heard about the attaché's real work, 0..3
-	Lines       []Line   `json:"lines"`
-	Summary     string   `json:"summary"`
-	SummaryUpto int      `json:"summary_upto"`
-	Claims      []Claim  `json:"claims"`
-	Notes       []string `json:"notes"`
-	Learned     []string `json:"learned"`
-	LearnedAt   []int    `json:"learned_at"` // when each fact in Learned came out (day*4+slot)
-	NameAt      int      `json:"name_at"`    // when you learned their name, -1 if not (or known from a file)
+	Trust        int      `json:"trust"`
+	Met          bool     `json:"met"`
+	KnownName    bool     `json:"known_name"`
+	Recruited    bool     `json:"recruited"`
+	Reported     bool     `json:"reported"`
+	Rumor        int      `json:"rumor"` // how much they've heard about the attaché's real work, 0..3
+	Lines        []Line   `json:"lines"`
+	Summary      string   `json:"summary"`
+	SummaryUpto  int      `json:"summary_upto"`
+	Claims       []Claim  `json:"claims"`
+	Notes        []string `json:"notes"`
+	IntroducedBy string   `json:"introduced_by,omitempty"`
+	Learned      []string `json:"learned"`
+	LearnedAt    []int    `json:"learned_at"` // when each fact in Learned came out (day*4+slot)
+	NameAt       int      `json:"name_at"`    // when you learned their name, -1 if not (or known from a file)
 }
 
 type Plan struct {
@@ -58,6 +59,7 @@ type Plan struct {
 	Tags       []string `json:"tags"`
 	Cost       int      `json:"cost"`
 	Host       string   `json:"host,omitempty"`
+	ArrangedBy string   `json:"arranged_by,omitempty"` // an introduction someone set up for you
 	Assessment string   `json:"assessment,omitempty"`
 	Status     string   `json:"status"`            // proposed | confirmed | invited | accepted | cancelled | withdrawn | lapsed | done | missed | declined
 	Talked     []string `json:"talked,omitempty"`  // after it happened: who you spoke to
@@ -296,6 +298,10 @@ func (s *State) Apply(e Event) error {
 				s.Scene.Gained[p.Char] += p.Delta
 			}
 		}
+	case "Introduced":
+		var p struct{ Char, By string }
+		dec(&p)
+		s.Chars[p.Char].IntroducedBy = p.By
 	case "NameLearned":
 		var p CharFlag
 		dec(&p)
