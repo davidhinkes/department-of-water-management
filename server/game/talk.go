@@ -16,12 +16,9 @@ func (t *Tx) Talk(ctx context.Context, id, text string) error {
 	if sc == nil || !hasStr(sc.Present, id) {
 		return rule("They aren't here.")
 	}
-	text = strings.TrimSpace(text)
+	text = truncate(strings.TrimSpace(text), 1200)
 	if text == "" {
 		return rule("Say something.")
-	}
-	if len(text) > 1200 {
-		text = text[:1200]
 	}
 	t.emit("LineSpoken", LineSpoken{Char: id, Speaker: "you", Text: text})
 
@@ -33,14 +30,11 @@ func (t *Tx) Talk(ctx context.Context, id, text string) error {
 	if err := json.Unmarshal(out, &r); err != nil {
 		return fmt.Errorf("npc reply: %w", err)
 	}
-	ch, cs := t.C.Char(id), t.S.Chars[id]
-
 	// A recruitment pitch: the engine decides, then the character reacts to the outcome.
-	if r.Pitch != nil && r.Pitch.Made && !cs.Recruited {
+	if r.Pitch != nil && r.Pitch.Made && !t.S.Chars[id].Recruited {
 		return t.pitch(ctx, id, r.Pitch.Lever)
 	}
 	t.applyReply(id, r)
-	_ = ch
 	return nil
 }
 
@@ -100,12 +94,13 @@ func (t *Tx) expose(id string, level int) {
 		return
 	}
 	ch, cs := t.C.Char(id), t.S.Chars[id]
-	if ch.Informant {
+	// An informant you've recruited reports to you now, not to the police.
+	if ch.Informant && !cs.Recruited {
 		t.emit("SuspicionChanged", SuspicionChanged{Delta: 8 * level, Report: fmt.Sprintf("%s reports the American water attaché said things a water engineer has no business saying.", ch.Name)})
 	}
 	// At a KGB front or a Soviet function, the KGB notes everything, and feeds the useful
 	// parts to the Finns to make trouble for an American.
-	if t.S.Scene != nil && t.S.Scene.Watched {
+	if t.S.Scene != nil && t.S.Scene.KGBWatched {
 		t.emit("SuspicionChanged", SuspicionChanged{Delta: 5 * level, Report: fmt.Sprintf("Soviet contacts let it be known that at %s the American water attaché was asking about matters far from water.", t.S.Scene.Name)})
 	}
 	if level > cs.Rumor && !cs.Recruited {
@@ -199,12 +194,9 @@ func (t *Tx) Answer(ctx context.Context, text string) error {
 	if t.S.Interro == nil || !t.S.Interro.Active {
 		return rule("Nobody is asking you anything.")
 	}
-	text = strings.TrimSpace(text)
+	text = truncate(strings.TrimSpace(text), 1200)
 	if text == "" {
 		return rule("Silence won't help.")
-	}
-	if len(text) > 1200 {
-		text = text[:1200]
 	}
 	t.emit("InterroLine", InterroLine{Speaker: "you", Text: text})
 	final := t.S.Interro.Answers >= interroQuestions

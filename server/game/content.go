@@ -20,7 +20,10 @@ type Place struct {
 	Name  string `json:"name"`
 	Fixed bool   `json:"fixed"`
 	Desc  string `json:"desc"`
+	Open  []int  `json:"open"` // slots it's open; empty means always
 }
+
+func (p *Place) OpenAt(slot int) bool { return len(p.Open) == 0 || hasInt(p.Open, slot) }
 
 type RoutineEntry struct {
 	Place string  `json:"place"`
@@ -142,8 +145,14 @@ func ParseContent(b []byte) (*Content, error) {
 			facts[f.ID] = true
 		}
 		for _, r := range ch.Routine {
-			if c.place[r.Place] == nil {
+			pl := c.place[r.Place]
+			if pl == nil {
 				return nil, fmt.Errorf("%s: routine names unknown place %s", ch.ID, r.Place)
+			}
+			for _, sl := range r.Slots {
+				if !pl.OpenAt(sl) {
+					return nil, fmt.Errorf("%s: routine puts them at %s while it's closed", ch.ID, r.Place)
+				}
 			}
 		}
 	}
@@ -204,9 +213,10 @@ func (c *Content) FactValue(id string) (int, string) {
 	return 0, ""
 }
 
-// FactText finds a fact's wording (the first holder's).
-func (c *Content) FactText(id string) string {
-	for _, ch := range c.Characters {
+// FactText is a fact's wording as a given character tells it. Two people can hold the same
+// fact (it scores once) but know it in different words.
+func (c *Content) FactText(char, id string) string {
+	if ch := c.Char(char); ch != nil {
 		for _, f := range ch.Facts {
 			if f.ID == id {
 				return f.Text

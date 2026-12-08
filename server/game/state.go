@@ -61,16 +61,17 @@ type Plan struct {
 	Attendees  []string `json:"attendees,omitempty"`
 }
 
+// Scene is where the attaché is right now. It lives only in the server's state.
 type Scene struct {
-	Kind    string         `json:"kind"` // place | event | meeting
-	Place   string         `json:"place"`
-	Name    string         `json:"name"`
-	Desc    string         `json:"desc"`
-	PlanID  string         `json:"plan_id,omitempty"`
-	Present []string       `json:"present"`
-	Watched bool           `json:"-"` // a KGB front or Soviet function: everything you say is noted
-	Gained  map[string]int `json:"-"` // trust gained per character this scene
-	Talked  map[string]bool
+	Kind       string // place | event | meeting
+	Place      string
+	Name       string
+	Desc       string
+	PlanID     string
+	Present    []string
+	KGBWatched bool            // a KGB front or Soviet function: everything you say is noted
+	Gained     map[string]int  // trust gained per character this scene
+	Talked     map[string]bool // characters spoken to this scene
 }
 
 type Interrogation struct {
@@ -93,7 +94,7 @@ type State struct {
 	Budget    int
 	Staff     int
 	Suspicion int
-	Watched   bool
+	Watched   bool // the Security Police keep a tail on you after an interrogation
 	Chars     map[string]*CharState
 	Where     map[string]string // "char|day|slot" -> place id, "" = elsewhere
 	Scene     *Scene
@@ -146,13 +147,13 @@ type (
 		Place string `json:"place"`
 	}
 	SceneEntered struct {
-		Kind    string   `json:"kind"`
-		Place   string   `json:"place"`
-		Name    string   `json:"name"`
-		Desc    string   `json:"desc"`
-		PlanID  string   `json:"plan_id,omitempty"`
-		Present []string `json:"present"`
-		Watched bool     `json:"watched,omitempty"`
+		Kind       string   `json:"kind"`
+		Place      string   `json:"place"`
+		Name       string   `json:"name"`
+		Desc       string   `json:"desc"`
+		PlanID     string   `json:"plan_id,omitempty"`
+		Present    []string `json:"present"`
+		KGBWatched bool     `json:"watched,omitempty"`
 	}
 	LineSpoken struct {
 		Char    string `json:"char"`
@@ -245,7 +246,7 @@ func (s *State) Apply(e Event) error {
 	case "SceneEntered":
 		var p SceneEntered
 		dec(&p)
-		s.Scene = &Scene{Kind: p.Kind, Place: p.Place, Name: p.Name, Desc: p.Desc, PlanID: p.PlanID, Present: p.Present, Watched: p.Watched, Gained: map[string]int{}, Talked: map[string]bool{}}
+		s.Scene = &Scene{Kind: p.Kind, Place: p.Place, Name: p.Name, Desc: p.Desc, PlanID: p.PlanID, Present: p.Present, KGBWatched: p.KGBWatched, Gained: map[string]int{}, Talked: map[string]bool{}}
 		for _, id := range p.Present {
 			if c := s.Chars[id]; c != nil {
 				c.Met = true

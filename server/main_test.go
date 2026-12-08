@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -17,7 +16,7 @@ import (
 
 func testServer(t *testing.T, st Store) *httptest.Server {
 	s := &server{content: game.LoadContent(), store: st, ai: game.MockAI{}, aiKind: "offline", staticDir: t.TempDir(),
-		dailyLimit: 100, perIP: map[string][]time.Time{}, locks: map[string]*sync.Mutex{}}
+		dailyLimit: 100, perIP: map[string][]time.Time{}, locks: map[string]*gameLock{}}
 	ts := httptest.NewServer(s.routes())
 	t.Cleanup(ts.Close)
 	return ts
@@ -42,10 +41,10 @@ func playThrough(t *testing.T, st Store) {
 		t.Fatalf("new game: %d %v", code, g)
 	}
 	id := g["id"].(string)
-	if code, out := post(t, ts.URL+"/api/games/"+id+"/act", map[string]string{"action": "goto", "place": "torni"}); code != 200 {
+	if code, out := post(t, ts.URL+"/api/games/"+id+"/act", map[string]string{"action": "goto", "place": "ekberg"}); code != 200 {
 		t.Fatalf("goto: %d %v", code, out)
 	}
-	if code, out := post(t, ts.URL+"/api/games/"+id+"/act", map[string]string{"action": "goto", "place": "ekberg"}); code != 400 || !strings.Contains(out["error"].(string), "Leave") {
+	if code, out := post(t, ts.URL+"/api/games/"+id+"/act", map[string]string{"action": "goto", "place": "office"}); code != 400 || !strings.Contains(out["error"].(string), "Leave") {
 		t.Fatalf("a refused move should explain itself: %d %v", code, out)
 	}
 	if code, _ := post(t, ts.URL+"/api/games/"+id+"/act", map[string]string{"action": "leave"}); code != 200 {

@@ -173,3 +173,28 @@ textarea:focus, input:focus { outline: 2px solid var(--amber); }
 .thinking { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 30; background: rgba(11,22,34,.94); border: 1px solid var(--night-3); padding: 16px 22px; border-radius: 14px; font-family: var(--display); letter-spacing: .06em; display: flex; gap: 12px; align-items: center; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
 .dots { width: 18px; height: 18px; border: 2.5px solid var(--frost); border-top-color: var(--amber); border-radius: 50%; animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- added in the UX pass ---------- */
+.dots-day { display: inline-flex; align-items: center; gap: 3px; margin-right: 7px; vertical-align: middle; }
+.dots-day i { flex: none; width: 7px; height: 7px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--frost); display: block; }
+.dots-day i.past { background: var(--frost); opacity: .45; }
+.dots-day i.now { background: var(--amber); border-color: var(--amber); }
+.place.closed { opacity: .45; filter: grayscale(.6); }
+.pname { display: flex; flex-direction: column; }
+.pname small { font-family: var(--body); font-weight: 400; font-size: .75rem; color: var(--frost); margin-top: 2px; }
+.place > span:last-child { padding: 9px 11px 11px; font-family: var(--display); font-weight: 600; font-size: .92rem; }
+.howto { background: var(--night-2); border: 1px solid var(--night-3); border-left: 4px solid var(--amber); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
+.howto p { margin: 6px 0; font-size: .93rem; line-height: 1.45; color: var(--frost); }
+.dayhead { font-family: var(--display); font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: var(--amber-soft); margin: 18px 0 8px; }
+.review { background: var(--paper); color: var(--ink); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
+.review .kicker { color: var(--brick); }
+.review .muted { color: #4a4f58; }
+.notices { display: flex; flex-wrap: wrap; gap: 6px; align-self: center; }
+.notice { font-family: var(--display); font-size: .74rem; letter-spacing: .06em; background: rgba(232,163,61,.15); border: 1px solid var(--amber); color: var(--amber-soft); border-radius: 999px; padding: 3px 10px; }
+.text.typing { display: flex; gap: 5px; align-items: center; min-height: 40px; }
+.text.typing i { width: 7px; height: 7px; border-radius: 50%; background: #8a8f98; animation: blink 1.2s infinite; }
+.text.typing i:nth-child(2) { animation-delay: .2s; }
+.text.typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+.composer.busy textarea { opacity: .6; }
+.send:disabled { opacity: .5; }

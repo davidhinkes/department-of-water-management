@@ -115,11 +115,10 @@ func placeName(t *Tx, place string) string {
 	return "somewhere else (home, work or elsewhere in town)"
 }
 
-func transcript(t *Tx, id string, from int) string {
-	cs := t.S.Chars[id]
+func transcript(t *Tx, id string, lines []Line) string {
 	var b strings.Builder
 	lastDay, lastSlot := -1, -1
-	for _, l := range cs.Lines[from:] {
+	for _, l := range lines {
 		if l.Day != lastDay || l.Slot != lastSlot {
 			fmt.Fprintf(&b, "\n[%s]\n", t.When(l.Day, l.Slot))
 			lastDay, lastSlot = l.Day, l.Slot
@@ -233,7 +232,7 @@ HOW TO FILL THE RESPOND TOOL
 	if cs.Summary != "" {
 		fmt.Fprintf(&u, "\nWHAT HAPPENED IN EARLIER CONVERSATIONS WITH THE ATTACHÉ:\n%s\n", cs.Summary)
 	}
-	u.WriteString("\nCONVERSATION:" + transcript(t, id, cs.SummaryUpto))
+	u.WriteString("\nCONVERSATION:" + transcript(t, id, cs.Lines[cs.SummaryUpto:]))
 	if pitchOutcome != "" {
 		fmt.Fprintf(&u, "\nThe attaché has just made a recruitment pitch. The outcome is decided: %s Reply accordingly, in character. Set pitch.made=false.\n", pitchOutcome)
 	} else {
@@ -412,12 +411,7 @@ func summaryRequest(t *Tx, id string, upto int) Request {
 		fmt.Fprintf(&u, "EARLIER SUMMARY:\n%s\n\n", cs.Summary)
 	}
 	u.WriteString("NEWER CONVERSATION:")
-	tmp := *cs
-	tmp.Lines = cs.Lines[:upto]
-	saved := t.S.Chars[id]
-	t.S.Chars[id] = &tmp
-	u.WriteString(transcript(t, id, cs.SummaryUpto))
-	t.S.Chars[id] = saved
+	u.WriteString(transcript(t, id, cs.Lines[cs.SummaryUpto:upto]))
 	fmt.Fprintf(&u, "\nWrite %s's memory of everything so far with the attaché, in under 150 words, from %s's point of view: what was discussed, promised, revealed, lied about, and how they feel about the attaché.", ch.Name, ch.Name)
 	return Request{Role: "summary", Tier: "quick", System: "You summarize conversations in a spy game for a character's memory. Be concrete and brief.", Prompt: u.String(), Tool: "remember", Max: 500, Schema: obj(map[string]any{"summary": str()}, "summary")}
 }

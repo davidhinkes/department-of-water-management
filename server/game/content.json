@@ -12,19 +12,33 @@
       "id": "office",
       "name": "Your office, US Embassy",
       "fixed": true,
-      "desc": "A cramped office at the embassy on Itäinen Puistotie. A water stain on the ceiling is shaped like Lake Ladoga. A bucket catches the drip."
+      "desc": "A cramped office at the embassy on Itäinen Puistotie. A water stain on the ceiling is shaped like Lake Ladoga. A bucket catches the drip.",
+      "open": [
+        0,
+        1,
+        2
+      ]
     },
     {
       "id": "torni",
       "name": "Hotel Torni bar",
       "fixed": true,
-      "desc": "The bar near the top of Hotel Torni. Smoke, brass, a view over the dark city. Diplomats, businessmen and people pretending to be both."
+      "desc": "The bar near the top of Hotel Torni. Smoke, brass, a view over the dark city. Diplomats, businessmen and people pretending to be both.",
+      "open": [
+        1,
+        2,
+        3
+      ]
     },
     {
       "id": "ekberg",
       "name": "Café Ekberg",
       "fixed": true,
-      "desc": "The old café on Bulevardi. Pastries, coffee, newspapers on wooden poles, and civil servants on their breaks."
+      "desc": "The old café on Bulevardi. Pastries, coffee, newspapers on wooden poles, and civil servants on their breaks.",
+      "open": [
+        0,
+        1
+      ]
     }
   ],
   "requirements": [

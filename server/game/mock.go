@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -11,7 +12,10 @@ import (
 // an API key and drives the engine tests. It never stands in for real model behavior.
 type MockAI struct{}
 
-var factIDRe = regexp.MustCompile(`- (F_[a-z_]+): `)
+var (
+	factIDRe = regexp.MustCompile(`- (F_[a-z_]+): `)
+	nowDayRe = regexp.MustCompile(`NOW: day (\d+)`)
+)
 
 func lastLine(prompt, prefix string) string {
 	lines := strings.Split(prompt, "\n")
@@ -56,10 +60,8 @@ func (MockAI) Call(_ context.Context, r Request) (json.RawMessage, error) {
 	case "assistant":
 		said := strings.ToLower(lastLine(r.Prompt, "Attaché: "))
 		day := 0
-		if m := regexp.MustCompile(`NOW: day (\d+)`).FindStringSubmatch(r.Prompt); m != nil {
-			for _, c := range m[1] {
-				day = day*10 + int(c-'0')
-			}
+		if m := nowDayRe.FindStringSubmatch(r.Prompt); m != nil {
+			day, _ = strconv.Atoi(m[1])
 		}
 		rep := assistantReply{Reply: "(offline) What would you like me to set up, and when?"}
 		switch {

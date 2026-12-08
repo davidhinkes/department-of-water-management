@@ -18,13 +18,13 @@ type Person = {
 };
 type View = {
   name: string; day: number; slot: number; when: string; date: string; week: number; weeks: number;
-  budget: number; staff: number; places: { id: string; name: string }[];
+  budget: number; staff: number; places: { id: string; name: string; open: boolean; hours: string }[];
   scene?: { kind: string; name: string; desc: string; present: PersonRef[] };
   assistant: Line[]; plans: Plan[]; people: Person[]; cables: { when: string; text: string }[];
   requirements: { id: string; title: string; detail: string; got: number; of: number }[];
   interrogation?: { lines: Line[]; answers: number; active: boolean; outcome?: string };
   over: boolean; end?: { reason: string; grade: string; score: number; lines: string[] };
-  notices?: string[]; watched: boolean;
+  notices?: string[]; watched: boolean; start: string; review: string; days_left: number; questions: number;
 };
 
 const SLOTS = ["Morning", "Afternoon", "Evening", "Night"];
@@ -32,6 +32,9 @@ const app = document.getElementById("app")!;
 let gameId = localStorage.getItem("dwm.game") || "";
 let view: View | null = null;
 let tab: "town" | "desk" | "calendar" | "files" | "hq" = "town";
+let pending: { where: "talk" | "peg" | "answer"; text: string } | null = null; // a line on its way
+let drafts: Record<string, string> = {}; // unsent text per composer, kept across renders and errors
+let lastNotices: { who: string; items: string[] } | null = null;
 let talkingTo = ""; // handle of the person in the open conversation
 let openFile = "";
 let busy = false;
@@ -57,16 +60,27 @@ async function api(path: string, body?: unknown): Promise<any> {
   return j;
 }
 
-async function act(a: Record<string, string>, thinking = "") {
+// act sends one action. Chat actions show the line at once with a typing indicator; other
+// actions show a short "working" overlay. On failure the typed text stays in its box.
+async function act(a: Record<string, string>, thinking = "", draftKey = "") {
   if (busy) return;
   busy = true;
-  if (thinking) showThinking(thinking);
+  const chat = a.action === "talk" ? "talk" : a.action === "assistant" ? "peg" : a.action === "answer" ? "answer" : null;
+  if (chat) {
+    pending = { where: chat, text: a.text };
+    render();
+  } else if (thinking) showThinking(thinking);
   try {
     const j = await api(`/api/games/${gameId}/act`, a);
     view = j.view;
+    if (draftKey) delete drafts[draftKey];
+    const notes = view?.notices || [];
+    lastNotices = a.action === "talk" && notes.length ? { who: a.char, items: notes } : null;
+    pending = null;
     render();
-    for (const n of view?.notices || []) toast(n);
+    if (a.action !== "talk") for (const n of notes) toast(n);
   } catch (e) {
+    pending = null;
     toast((e as Error).message, true);
     render();
   } finally {
@@ -110,8 +124,10 @@ function hideThinking() {
   thinkingEl = null;
 }
 
-function composer(placeholder: string, send: (text: string) => void): HTMLElement {
+function composer(key: string, placeholder: string, send: (text: string) => void): HTMLElement {
   const ta = h("textarea", { rows: 2, placeholder, enterkeyhint: "send" }) as HTMLTextAreaElement;
+  ta.value = drafts[key] || "";
+  ta.addEventListener("input", () => (drafts[key] = ta.value));
   const go = () => {
     const v = ta.value.trim();
     if (!v || busy) return;
@@ -123,7 +139,7 @@ function composer(placeholder: string, send: (text: string) => void): HTMLElemen
       go();
     }
   });
-  return h("div", { class: "composer" }, ta, h("button", { class: "send", onclick: go, "aria-label": "Send" }, "Say"));
+  return h("div", { class: "composer" + (busy ? " busy" : "") }, ta, h("button", { class: "send", onclick: go, "aria-label": "Send", disabled: busy }, "Say"));
 }
 
 function scrollDown(el: HTMLElement) {
@@ -196,8 +212,9 @@ async function load() {
 }
 
 function topbar(v: View) {
+  const dots = h("span", { class: "dots-day", "aria-label": `${SLOTS[v.slot]}, part ${v.slot + 1} of 4` }, ...SLOTS.map((_, i) => h("i", { class: i < v.slot ? "past" : i === v.slot ? "now" : "" })));
   return h("header", { class: "topbar" },
-    h("div", { class: "when" }, h("div", { class: "date" }, v.date), h("div", { class: "slot slot" + v.slot }, SLOTS[v.slot], h("span", { class: "week" }, ` · week ${v.week} of ${v.weeks}`))),
+    h("div", { class: "when" }, h("div", { class: "date" }, v.date), h("div", { class: "slot slot" + v.slot }, dots, SLOTS[v.slot], h("span", { class: "week" }, ` · week ${v.week} of ${v.weeks}`))),
     h("div", { class: "purse" }, h("div", {}, "$" + v.budget.toLocaleString()), h("div", { class: "staff" }, `${v.staff} staff`)),
   );
 }
@@ -207,15 +224,27 @@ function tabs(v: View) {
   const proposed = v.plans.filter((p) => p.status === "proposed").length;
   const item = (id: typeof tab, label: string, badge = 0) =>
     h("button", { class: "tab" + (tab === id ? " on" : ""), onclick: () => { tab = id; openFile = ""; render(); } }, label, badge ? h("span", { class: "badge" }, String(badge)) : null);
-  return h("nav", { class: "tabs" }, item("town", v.scene ? "Scene" : "Town", pending), item("desk", "Peg"), item("calendar", "Calendar", proposed), item("files", "Files"), item("hq", "Cables"));
+  return h("nav", { class: "tabs" }, item("town", v.scene ? "Scene" : "Town", pending), item("desk", "Peg"), item("calendar", "Calendar", proposed), item("files", "Files"), item("hq", "HQ"));
 }
 
 // --- town / scene ---
 
 function town(v: View, m: HTMLElement) {
   if (v.scene) return scene(v, m);
+  if (!localStorage.getItem("dwm.howto")) {
+    m.append(h("div", { class: "howto" },
+      h("div", { class: "kicker" }, "How a day works"),
+      h("p", {}, "Each day has four parts. Going somewhere uses up the part you're in; talking while you're there is free. Leave when you're done and the clock moves on."),
+      h("p", {}, "Ask Peg to set up events and meetings. Other people's invitations appear on the calendar, and show up here when it's time to go."),
+      h("button", { class: "ghost small", onclick: () => { localStorage.setItem("dwm.howto", "1"); render(); } }, "Got it")));
+  }
   m.append(h("h2", { class: "section" }, `Where to, this ${SLOTS[v.slot].toLowerCase()}?`));
   const now = v.plans.filter((p) => p.now && (p.status === "confirmed" || p.status === "invited"));
+  const booked = now.find((p) => p.status === "confirmed");
+  const goPlace = (id: string) => {
+    if (booked && !confirm(`You have "${booked.title}" right now. Skip it?`)) return;
+    act({ action: "goto", place: id }, "On your way…");
+  };
   for (const p of now) {
     m.append(h("button", { class: "card event-now", onclick: () => act({ action: "attend", plan: p.id }, "On your way…") },
       h("div", { class: "kicker" }, p.kind === "invitation" ? `Invitation · ${p.host}` : p.kind === "meeting" ? "Your meeting" : "Your event"),
@@ -226,10 +255,11 @@ function town(v: View, m: HTMLElement) {
   }
   const grid = h("div", { class: "places" });
   for (const p of v.places) {
-    grid.append(h("button", { class: "place", onclick: () => act({ action: "goto", place: p.id }, "On your way…") }, svg(placeArt(p.id, v.slot)), h("span", {}, p.name)));
+    grid.append(h("button", { class: "place" + (p.open ? "" : " closed"), disabled: !p.open, onclick: () => goPlace(p.id) },
+      svg(placeArt(p.id, v.slot)), h("span", { class: "pname" }, p.name, h("small", {}, p.open ? p.hours : "Closed now"))));
   }
   m.append(grid);
-  m.append(h("button", { class: "ghost wide", onclick: () => act({ action: "wait" }) }, `Stay at your desk until ${SLOTS[(v.slot + 1) % 4].toLowerCase()}`));
+  m.append(h("button", { class: "ghost wide", onclick: () => { if (!booked || confirm(`You have "${booked.title}" right now. Skip it?`)) act({ action: "wait" }); } }, `Stay in and do paperwork until ${nextSlot(v)}`));
   if (v.watched) m.append(h("p", { class: "hint" }, "A gray Saab has been parked across the street for days."));
 }
 
@@ -247,12 +277,21 @@ function scene(v: View, m: HTMLElement) {
       known?.asset ? h("span", { class: "tag asset" }, "asset") : null));
   }
   m.append(grid);
-  m.append(h("button", { class: "ghost wide", onclick: () => act({ action: "leave" }, "Collecting your coat…") }, "Leave"));
+  m.append(h("button", { class: "ghost wide", onclick: () => act({ action: "leave" }, "Collecting your coat…") }, `Leave · on to ${nextSlot(v)}`));
+}
+
+function nextSlot(v: View) {
+  return v.slot === 3 ? "tomorrow morning" : SLOTS[v.slot + 1].toLowerCase();
 }
 
 function lineView(l: Line, them: string) {
   const mine = l.speaker === "you";
   return h("div", { class: "line " + (mine ? "mine" : "theirs") }, h("div", { class: "who" }, mine ? "You" : them), h("div", { class: "text" }, l.text));
+}
+
+function typing(text: string, who: string) {
+  return [h("div", { class: "line mine" }, h("div", { class: "who" }, "You"), h("div", { class: "text" }, text)),
+    h("div", { class: "line theirs" }, h("div", { class: "who" }, who), h("div", { class: "text typing" }, h("i"), h("i"), h("i")))];
 }
 
 function transcriptEl(lines: Line[], them: string) {
@@ -270,7 +309,8 @@ function transcriptEl(lines: Line[], them: string) {
 }
 
 function dayLabel(day: number, slot: number) {
-  const d = new Date(Date.UTC(1977, 0, 3 + day));
+  const d = new Date((view?.start || "1977-01-03") + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + day);
   return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) + " · " + SLOTS[slot].toLowerCase();
 }
 
@@ -279,7 +319,9 @@ function conversation(v: View) {
   const person = v.people.find((p) => p.id === talkingTo);
   const lines = person?.lines || [];
   const box = transcriptEl(lines, ref.label);
-  if (!lines.length) box.append(h("p", { class: "empty" }, person?.met ? "" : "You haven't spoken before."));
+  if (!lines.length && !pending) box.append(h("p", { class: "empty" }, "You haven't spoken before."));
+  if (lastNotices?.who === talkingTo) box.append(h("div", { class: "notices" }, ...lastNotices.items.map((n) => h("span", { class: "notice" }, n))));
+  if (pending?.where === "talk") box.append(...typing(pending.text, ref.label));
   app.append(
     h("div", { class: "convo" },
       h("header", { class: "convo-head" },
@@ -287,7 +329,7 @@ function conversation(v: View) {
         svg(portrait(ref.look, 56, ref.label)),
         h("div", {}, h("div", { class: "cname" }, ref.label), h("div", { class: "cwhere" }, v.scene!.name))),
       box,
-      composer("Say something…", (text) => act({ action: "talk", char: talkingTo, text }, `${ref.label} considers…`)),
+      composer("talk:" + talkingTo, "Say something…", (text) => act({ action: "talk", char: talkingTo, text }, "", "talk:" + talkingTo)),
     ),
   );
   scrollDown(box);
@@ -301,8 +343,9 @@ function desk(v: View, m: HTMLElement) {
   const box = h("div", { class: "transcript" });
   for (const l of v.assistant) box.append(h("div", { class: "line " + (l.speaker === "you" ? "mine" : "theirs") }, h("div", { class: "who" }, l.speaker === "you" ? "You" : "Peg"), h("div", { class: "text" }, l.text)));
   for (const p of v.plans.filter((p) => p.status === "proposed")) box.append(planCard(p));
+  if (pending?.where === "peg") box.append(...typing(pending.text, "Peg"));
   m.append(box);
-  m.append(composer("Ask Peg to set something up…", (text) => act({ action: "assistant", text }, "Peg is on the phone…")));
+  m.append(composer("peg", "Ask Peg to set something up…", (text) => act({ action: "assistant", text }, "", "peg")));
   scrollDown(box);
 }
 
@@ -327,11 +370,19 @@ function calendar(v: View, m: HTMLElement) {
   m.append(h("h2", { class: "section" }, "The calendar"));
   const upcoming = v.plans.filter((p) => ["proposed", "confirmed", "invited"].includes(p.status) && (p.day > v.day || (p.day === v.day && p.slot >= v.slot))).sort((a, b) => a.day - b.day || a.slot - b.slot);
   if (!upcoming.length) m.append(h("p", { class: "empty" }, "Nothing booked. Ask Peg to set something up."));
-  for (const p of upcoming) m.append(planCard(p));
-  const past = v.plans.filter((p) => ["done", "missed"].includes(p.status)).sort((a, b) => b.day - a.day || b.slot - a.slot);
+  let lastDay = -1;
+  for (const p of upcoming) {
+    if (p.day !== lastDay) {
+      lastDay = p.day;
+      const label = p.day === v.day ? "Today" : p.day === v.day + 1 ? "Tomorrow" : p.when.split(",")[0];
+      m.append(h("h3", { class: "dayhead" }, label));
+    }
+    m.append(planCard(p));
+  }
+  const past = v.plans.filter((p) => ["done", "missed", "lapsed"].includes(p.status) && p.kind !== "invitation" || p.status === "done").sort((a, b) => b.day - a.day || b.slot - a.slot);
   if (past.length) {
     m.append(h("h3", { class: "section small" }, "Past"));
-    for (const p of past) m.append(h("div", { class: "past" }, h("span", {}, p.title), h("span", { class: "muted" }, `${p.when} · ${p.status === "done" ? "attended" : "missed"}`)));
+    for (const p of past) m.append(h("div", { class: "past" }, h("span", {}, p.title), h("span", { class: "muted" }, `${p.when} · ${{ done: "attended", missed: "missed", lapsed: "never confirmed" }[p.status] || p.status}`)));
   }
 }
 
@@ -341,14 +392,13 @@ function files(v: View, m: HTMLElement) {
   const p = v.people.find((x) => x.id === openFile);
   if (p) return fileView(p, m);
   m.append(h("h2", { class: "section" }, "Files"));
-  m.append(h("p", { class: "hint" }, "HQ's files on people you know of, and your own on people you've met."));
-  const grid = h("div", { class: "filelist" });
-  for (const x of v.people) {
-    grid.append(h("button", { class: "fileitem", onclick: () => { openFile = x.id; render(); } },
-      svg(portrait(x.look, 52, x.label)),
-      h("div", {}, h("div", { class: "fname" }, x.label), h("div", { class: "frole" }, x.role || (x.name ? x.descriptor : "Identity unknown")), x.asset ? h("span", { class: "tag asset" }, "asset") : null, !x.met ? h("span", { class: "tag" }, "not met") : null)));
-  }
-  m.append(grid);
+  const item = (x: Person) => h("button", { class: "fileitem", onclick: () => { openFile = x.id; render(); } },
+    svg(portrait(x.look, 52, x.label)),
+    h("div", {}, h("div", { class: "fname" }, x.label), h("div", { class: "frole" }, x.role || (x.name ? x.descriptor : "Identity unknown")), x.asset ? h("span", { class: "tag asset" }, "asset") : null));
+  const met = v.people.filter((x) => x.met), hqOnly = v.people.filter((x) => !x.met);
+  if (met.length) m.append(h("h3", { class: "dayhead" }, "People you've met"), h("div", { class: "filelist" }, ...met.map(item)));
+  else m.append(h("p", { class: "hint" }, "You haven't met anyone yet. Your files fill in as you do."));
+  if (hqOnly.length) m.append(h("h3", { class: "dayhead" }, "HQ files, not yet met"), h("div", { class: "filelist" }, ...hqOnly.map(item)));
 }
 
 function fileView(p: Person, m: HTMLElement) {
@@ -368,6 +418,7 @@ function fileView(p: Person, m: HTMLElement) {
 // --- HQ ---
 
 function hq(v: View, m: HTMLElement) {
+  m.append(h("div", { class: "review" }, h("div", { class: "kicker" }, "Quarterly review"), h("div", { class: "card-title" }, v.review), h("div", { class: "muted small" }, `${v.days_left} days left. HQ scores what you report against these requirements, plus any assets you recruit.`)));
   m.append(h("h2", { class: "section" }, "Requirements from Langley"));
   for (const r of v.requirements) {
     const pct = Math.round((100 * r.got) / Math.max(1, r.of));
@@ -386,10 +437,11 @@ function interrogation(v: View) {
     if (l.speaker === "narrator") box.append(h("p", { class: "narration" }, l.text));
     else box.append(h("div", { class: "line " + (l.speaker === "you" ? "mine" : "theirs") }, h("div", { class: "who" }, l.speaker === "you" ? "You" : "The inspector"), h("div", { class: "text" }, l.text)));
   }
+  if (pending?.where === "answer") box.append(...typing(pending.text, "The inspector"));
   app.append(h("div", { class: "convo interro" },
-    h("header", { class: "convo-head" }, h("div", {}, h("div", { class: "cname" }, "Ratakatu 12"), h("div", { class: "cwhere" }, "Security Police headquarters"))),
+    h("header", { class: "convo-head" }, h("div", {}, h("div", { class: "cname" }, "Ratakatu 12"), h("div", { class: "cwhere" }, i.active ? `Security Police headquarters · question ${Math.min(i.answers + 1, v.questions + 1)} of ${v.questions + 1}` : "Security Police headquarters"))),
     box,
-    i.active ? composer("Your answer…", (text) => act({ action: "answer", text }, "The inspector writes something down…")) : h("div", { class: "composer" }, h("button", { class: "primary wide", onclick: () => act({ action: "close_interrogation" }) }, i.outcome === "expelled" ? "Read the cable" : "Back to work")),
+    i.active ? composer("answer", "Your answer…", (text) => act({ action: "answer", text }, "", "answer")) : h("div", { class: "composer" }, h("button", { class: "primary wide", onclick: () => act({ action: "close_interrogation" }) }, i.outcome === "expelled" ? "Read the cable" : "Back to work")),
   ));
   scrollDown(box);
 }

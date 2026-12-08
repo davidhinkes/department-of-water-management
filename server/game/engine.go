@@ -3,12 +3,12 @@ package game
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"hash/fnv"
 	"math"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // ErrRule is a player request the rules refuse. Its message is shown to the player.
@@ -87,19 +87,16 @@ func (t *Tx) live() error {
 // ---------- starting ----------
 
 func (t *Tx) Start(seed int64, name string) {
-	name = strings.TrimSpace(name)
+	name = truncate(strings.TrimSpace(name), 40)
 	if name == "" {
 		name = "Attaché"
-	}
-	if len(name) > 40 {
-		name = name[:40]
 	}
 	t.emit("GameStarted", GameStarted{Seed: seed, Name: name, Budget: t.C.Budget, Staff: t.C.Staff})
 	t.emit("CableReceived", CableReceived{Text: "WELCOME TO HELSINKI. YOUR COVER: ATTACHE, U.S. DEPARTMENT OF WATER MANAGEMENT, STUDYING FINNISH WATER PRACTICE. STATION REQUIREMENTS FOLLOW. QUARTERLY REVIEW AT END OF MARCH. GOOD HUNTING."})
 	for _, e := range t.C.Circuit {
 		t.emit("PlanProposed", PlanProposed{Plan: Plan{ID: e.ID, Kind: "invitation", Title: e.Title, Day: e.Day, Slot: e.Slot, Venue: e.Venue, Tags: e.Tags, Host: e.Host, Assessment: e.Assessment, Status: "invited", Size: "large"}})
 	}
-	t.emit("AssistantSaid", AssistantSaid{Speaker: "peg", Text: "Morning. I'm Peg. I book things, invite people and keep the money straight. You go out and charm them. The ceiling's leaking again, by the way. Very on brand for the Department of Water Management. What do you want set up?"})
+	t.emit("AssistantSaid", AssistantSaid{Speaker: "peg", Text: "Morning. I'm Peg. The ceiling's leaking again, by the way. Very on brand for the Department of Water Management.\n\nHow this works: each day has a morning, afternoon, evening and night. Going somewhere takes that part of the day; talking while you're there is free. Tell me what to set up, a party, a lunch, anything, and I'll book it. Invitations from other people land on the calendar, and HQ's requirements are under HQ.\n\nSo. What do you want set up?"})
 }
 
 // ---------- time ----------
@@ -110,15 +107,19 @@ func (t *Tx) advance() {
 	if slot > 3 {
 		day, slot = day+1, 0
 	}
-	// Appointments in the slot we're leaving that nobody attended are missed.
+	// Anything due in the slot we're leaving is now in the past: bookings nobody attended
+	// are missed, invitations declined, and proposals never confirmed lapse.
 	for _, p := range t.S.Plans {
-		if p.Day == t.S.Day && p.Slot == t.S.Slot {
-			switch p.Status {
-			case "confirmed":
-				t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "missed"})
-			case "invited":
-				t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "declined"})
-			}
+		if !before(p.Day, p.Slot, day, slot) {
+			continue
+		}
+		switch p.Status {
+		case "confirmed":
+			t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "missed"})
+		case "invited":
+			t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "declined"})
+		case "proposed":
+			t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "lapsed"})
 		}
 	}
 	t.emit("ClockAdvanced", ClockAdvanced{Day: day, Slot: slot})
@@ -210,6 +211,20 @@ func (t *Tx) whereabouts(id string, day, slot int) string {
 	return place
 }
 
+// before reports whether (d1, s1) comes strictly before (d2, s2).
+func before(d1, s1, d2, s2 int) bool { return d1 < d2 || (d1 == d2 && s1 < s2) }
+
+// truncate cuts s to at most n bytes without splitting a character.
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}
+
 func hasInt(xs []int, x int) bool {
 	for _, y := range xs {
 		if y == x {
@@ -230,6 +245,9 @@ func (t *Tx) GoTo(placeID string) error {
 	p := t.C.Place(placeID)
 	if p == nil || !p.Fixed {
 		return rule("No such place.")
+	}
+	if !p.OpenAt(t.S.Slot) {
+		return rule("%s is closed in the %s.", p.Name, SlotNames[t.S.Slot])
 	}
 	var present []string
 	for _, id := range t.charIDs() {
@@ -257,9 +275,9 @@ func (t *Tx) Attend(planID string) error {
 		return rule("That's booked for %s.", t.When(p.Day, p.Slot))
 	}
 	var present []string
-	k := "place"
+	kind := "event"
 	if p.Kind == "meeting" {
-		k = "meeting"
+		kind = "meeting"
 		for _, id := range p.Invitees {
 			c := t.S.Chars[id]
 			if c == nil {
@@ -277,7 +295,6 @@ func (t *Tx) Attend(planID string) error {
 			}
 		}
 	} else {
-		k = "event"
 		for i := range t.C.Characters {
 			ch := &t.C.Characters[i]
 			if _, settled := t.S.Where[whereKey(ch.ID, p.Day, p.Slot)]; settled {
@@ -302,7 +319,7 @@ func (t *Tx) Attend(planID string) error {
 	if ce := t.C.CircuitEvent(p.ID); ce != nil {
 		watched = ce.Front || ce.Soviet
 	}
-	t.emit("SceneEntered", SceneEntered{Kind: k, Place: "plan:" + p.ID, Name: p.Title, Desc: desc, PlanID: p.ID, Present: present, Watched: watched})
+	t.emit("SceneEntered", SceneEntered{Kind: kind, Place: "plan:" + p.ID, Name: p.Title, Desc: desc, PlanID: p.ID, Present: present, KGBWatched: watched})
 	return nil
 }
 
@@ -390,12 +407,9 @@ func (t *Tx) AskAssistant(ctx context.Context, text string) error {
 	if err := t.live(); err != nil {
 		return err
 	}
-	text = strings.TrimSpace(text)
+	text = truncate(strings.TrimSpace(text), 1200)
 	if text == "" {
 		return rule("Say something.")
-	}
-	if len(text) > 1200 {
-		text = text[:1200]
 	}
 	t.emit("AssistantSaid", AssistantSaid{Speaker: "you", Text: text})
 	out, err := t.AI.Call(ctx, assistantRequest(t))
@@ -465,7 +479,7 @@ func (t *Tx) checkPlan(r *planReply) (Plan, string) {
 	if p.Kind == "meeting" && len(p.Invitees) == 0 {
 		return p, "A meeting needs someone to meet."
 	}
-	if p.Day < t.S.Day || (p.Day == t.S.Day && p.Slot <= t.S.Slot) {
+	if !before(t.S.Day, t.S.Slot, p.Day, p.Slot) {
 		return p, "That time has already passed, or it's now. Pick a later slot."
 	}
 	if p.Day >= t.C.Days() {
@@ -509,6 +523,9 @@ func (t *Tx) Confirm(id string) error {
 	if p == nil || p.Status != "proposed" {
 		return rule("Nothing to confirm.")
 	}
+	if !before(t.S.Day, t.S.Slot, p.Day, p.Slot) {
+		return rule("That time has come and gone. Ask Peg for another slot.")
+	}
 	if p.Cost > t.S.Budget {
 		return rule("Not enough money left.")
 	}
@@ -544,22 +561,24 @@ func (t *Tx) Cancel(id string) error {
 func (t *Tx) When(day, slot int) string { return When(t.C, day, slot) }
 
 func When(c *Content, day, slot int) string {
+	return DateLabel(c, day) + ", " + SlotNames[slot]
+}
+
+// DateLabel formats a game day: "Tuesday 4 January".
+func DateLabel(c *Content, day int) string {
 	d := c.Date(day)
-	return fmt.Sprintf("%s %d %s, %s", d.Weekday(), d.Day(), d.Month(), SlotNames[slot])
+	return fmt.Sprintf("%s %d %s", d.Weekday(), d.Day(), d.Month())
 }
 
 // ---------- notes ----------
 
 func (t *Tx) Note(id, text string) error {
-	if t.S.Chars[id] == nil {
+	if !t.S.Started || t.S.Chars[id] == nil {
 		return rule("No such file.")
 	}
-	text = strings.TrimSpace(text)
+	text = truncate(strings.TrimSpace(text), 600)
 	if text == "" {
 		return rule("Empty note.")
-	}
-	if len(text) > 600 {
-		text = text[:600]
 	}
 	t.emit("NoteAdded", NoteAdded{Char: id, Text: text})
 	return nil
@@ -610,5 +629,3 @@ func Score(c *Content, s *State) (int, []string) {
 	sort.Strings(lines)
 	return total, lines
 }
-
-var errNoAI = errors.New("no AI configured")

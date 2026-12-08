@@ -74,7 +74,7 @@ func TestContentIsValid(t *testing.T) {
 
 func TestReplayRebuildsTheSameState(t *testing.T) {
 	h := newHarness(t)
-	h.must(func(tx *Tx) error { return tx.GoTo("torni") })
+	h.must(func(tx *Tx) error { return tx.GoTo("ekberg") })
 	s1 := h.state()
 	s2 := h.state()
 	b1, _ := json.Marshal(BuildView(h.c, s1, nil))
@@ -86,20 +86,20 @@ func TestReplayRebuildsTheSameState(t *testing.T) {
 
 func TestWhereaboutsAreFrozenOnceRolled(t *testing.T) {
 	h := newHarness(t)
-	// Find a slot where the bartender is at the Torni, then check it never changes.
+	// Settle the waitress's whereabouts by arriving, then check they never change.
 	for i := 0; i < 12; i++ {
 		h.must(func(tx *Tx) error { return tx.Wait() })
 	}
-	h.must(func(tx *Tx) error { return tx.GoTo("torni") })
+	h.must(func(tx *Tx) error { return tx.GoTo("ekberg") })
 	s := h.state()
-	k := whereKey("salo", s.Day, s.Slot)
+	k := whereKey("koski", s.Day, s.Slot)
 	first, ok := s.Where[k]
 	if !ok {
 		t.Fatal("arriving should settle everyone's whereabouts")
 	}
 	// Rolling again for the same slot must return the recorded answer and emit nothing.
 	tx, _ := NewTx(h.c, h.log, h.ai)
-	if got := tx.whereabouts("salo", s.Day, s.Slot); got != first || len(tx.Out) != 0 {
+	if got := tx.whereabouts("koski", s.Day, s.Slot); got != first || len(tx.Out) != 0 {
 		t.Fatalf("whereabouts changed: %q then %q", first, got)
 	}
 }
@@ -300,7 +300,7 @@ func TestInvitationsCanBeAttendedOrLetPass(t *testing.T) {
 func TestTalkAtAKGBFrontReachesTheFinns(t *testing.T) {
 	h := newHarness(t)
 	h.ai = fakeAI{role: "npc", out: npcReply{Reply: "Hm.", Exposure: 2}}
-	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "event", Place: "plan:c2", Name: "Film evening", PlanID: "c2", Present: []string{"aaltonen"}, Watched: true}))
+	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "event", Place: "plan:c2", Name: "Film evening", PlanID: "c2", Present: []string{"aaltonen"}, KGBWatched: true}))
 	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "aaltonen", "Who here works for Moscow?") })
 	if s := h.state(); s.Suspicion < 10 {
 		t.Fatalf("loose talk at a KGB front should reach the Security Police (suspicion %d)", s.Suspicion)
@@ -313,5 +313,56 @@ func TestL5EmptySceneSendsAnEmptyList(t *testing.T) {
 	b, _ := json.Marshal(BuildView(h.c, h.state(), nil))
 	if !strings.Contains(string(b), `"present":[]`) {
 		t.Fatal("an empty room must send present: [], not null")
+	}
+}
+
+func TestUnconfirmedProposalsLapseAndCantBeConfirmedLate(t *testing.T) {
+	h := newHarness(t)
+	h.must(func(tx *Tx) error { return tx.AskAssistant(context.Background(), "jazz party") })
+	p := *proposed(h.state())
+	for {
+		s := h.state()
+		if !before(s.Day, s.Slot, p.Day, p.Slot) {
+			break
+		}
+		h.must(func(tx *Tx) error { return tx.Wait() })
+	}
+	if _, err := h.do(func(tx *Tx) error { return tx.Confirm(p.ID) }); err == nil {
+		t.Fatal("a plan whose time has come can't be confirmed")
+	}
+	h.must(func(tx *Tx) error { return tx.Wait() })
+	if st := h.state().Plan(p.ID).Status; st != "lapsed" {
+		t.Fatalf("an unconfirmed plan should lapse, got %s", st)
+	}
+}
+
+func TestRecruitedInformantStopsReporting(t *testing.T) {
+	h := newHarness(t)
+	h.ai = fakeAI{role: "npc", out: npcReply{Reply: "Understood.", Exposure: 3}}
+	h.log = append(h.log, mkEvent(h, "Recruited", CharFlag{Char: "salo"}))
+	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "place", Place: "torni", Name: "Torni", Present: []string{"salo"}}))
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Here is your next task.") })
+	if s := h.state(); s.Suspicion != 0 {
+		t.Fatalf("your own asset reported you (suspicion %d)", s.Suspicion)
+	}
+}
+
+func TestLearnedFactsUseTheTellersWords(t *testing.T) {
+	c := LoadContent()
+	if c.FactText("sobolev", "F_resident") == c.FactText("kuznetsov", "F_resident") {
+		t.Fatal("two holders of one fact should keep their own wording")
+	}
+}
+
+func TestTruncateKeepsWholeCharacters(t *testing.T) {
+	if got := truncate("Hämäläinen", 2); got != "H" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestPlacesKeepOpeningHours(t *testing.T) {
+	h := newHarness(t)
+	if _, err := h.do(func(tx *Tx) error { return tx.GoTo("torni") }); err == nil {
+		t.Fatal("the Torni bar shouldn't be open in the morning")
 	}
 }

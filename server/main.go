@@ -58,7 +58,7 @@ type server struct {
 	day   string
 	count int
 	perIP map[string][]time.Time
-	locks map[string]*sync.Mutex
+	locks map[string]*gameLock
 }
 
 func (s *server) routes() http.Handler {
@@ -147,16 +147,31 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
+// gameLock serializes actions on one game. Locks are dropped once nobody holds or waits
+// for them, so the map doesn't grow with every game ever played.
+type gameLock struct {
+	sync.Mutex
+	users int
+}
+
 func (s *server) lock(id string) func() {
 	s.mu.Lock()
 	l, ok := s.locks[id]
 	if !ok {
-		l = &sync.Mutex{}
+		l = &gameLock{}
 		s.locks[id] = l
 	}
+	l.users++
 	s.mu.Unlock()
 	l.Lock()
-	return l.Unlock
+	return func() {
+		l.Unlock()
+		s.mu.Lock()
+		if l.users--; l.users == 0 {
+			delete(s.locks, id)
+		}
+		s.mu.Unlock()
+	}
 }
 
 var idRe = regexp.MustCompile(`^[a-z2-7]{26}$`)
@@ -305,7 +320,7 @@ func newServer(ctx context.Context) (*server, error) {
 	limit := 3000
 	fmt.Sscanf(env("DAILY_REQUEST_LIMIT", "3000"), "%d", &limit)
 	s := &server{content: game.LoadContent(), staticDir: env("STATIC_DIR", "./dist"), accessCode: os.Getenv("ACCESS_CODE"),
-		dailyLimit: limit, perIP: map[string][]time.Time{}, locks: map[string]*sync.Mutex{}}
+		dailyLimit: limit, perIP: map[string][]time.Time{}, locks: map[string]*gameLock{}}
 	if url := os.Getenv("DATABASE_URL"); url != "" {
 		pg, err := newPGStore(ctx, url)
 		if err != nil {

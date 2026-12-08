@@ -31,11 +31,17 @@ type View struct {
 	End       *EndView       `json:"end,omitempty"`
 	Notices   []string       `json:"notices,omitempty"`
 	Watched   bool           `json:"watched"`
+	Start     string         `json:"start"` // first day of the tour, for date labels
+	Review    string         `json:"review"`
+	DaysLeft  int            `json:"days_left"`
+	Questions int            `json:"questions"` // answers an interrogation takes
 }
 
 type PlaceView struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Open  bool   `json:"open"`
+	Hours string `json:"hours"`
 }
 
 type SceneView struct {
@@ -115,10 +121,14 @@ func BuildView(c *Content, s *State, notices []string) View {
 	v := View{Name: s.Name, Day: s.Day, Slot: s.Slot, When: When(c, s.Day, s.Slot), Week: s.Day/7 + 1, Weeks: c.Weeks,
 		Budget: s.Budget, Staff: s.Staff, Assistant: s.Assistant, Over: s.Over, Notices: notices, Watched: s.Watched}
 	d := c.Date(s.Day)
-	v.Date = d.Format("Monday 2 January 1977")
+	v.Date = d.Format("Monday 2 January 2006")
+	v.Start = c.StartDate
+	v.Review = DateLabel(c, c.Days()-1)
+	v.DaysLeft = c.Days() - s.Day
+	v.Questions = interroQuestions
 	for _, p := range c.Places {
 		if p.Fixed {
-			v.Places = append(v.Places, PlaceView{ID: p.ID, Name: p.Name})
+			v.Places = append(v.Places, PlaceView{ID: p.ID, Name: p.Name, Open: p.OpenAt(s.Slot), Hours: hours(&p)})
 		}
 	}
 	if sc := s.Scene; sc != nil {
@@ -155,7 +165,7 @@ func BuildView(c *Content, s *State, notices []string) View {
 			pv.Role, pv.File = ch.Role, ch.File
 		}
 		for _, f := range cs.Learned {
-			pv.Learned = append(pv.Learned, c.FactText(f))
+			pv.Learned = append(pv.Learned, c.FactText(ch.ID, f))
 		}
 		if pv.Lines == nil {
 			pv.Lines = []Line{}
@@ -165,7 +175,7 @@ func BuildView(c *Content, s *State, notices []string) View {
 	sort.SliceStable(v.People, func(i, j int) bool { return v.People[i].Met && !v.People[j].Met })
 	for i := len(s.Cables) - 1; i >= 0; i-- {
 		cb := s.Cables[i]
-		v.Cables = append(v.Cables, CableView{When: When(c, cb.Day, 0)[:strings.LastIndex(When(c, cb.Day, 0), ",")], Text: cb.Text})
+		v.Cables = append(v.Cables, CableView{When: DateLabel(c, cb.Day), Text: cb.Text})
 	}
 	for _, r := range c.Requirements {
 		rv := ReqView{ID: r.ID, Title: r.Title, Detail: r.Detail}
@@ -195,4 +205,15 @@ func BuildView(c *Content, s *State, notices []string) View {
 		v.People = []PersonView{}
 	}
 	return v
+}
+
+func hours(p *Place) string {
+	if len(p.Open) == 0 || len(p.Open) == 4 {
+		return "always open"
+	}
+	var names []string
+	for _, sl := range p.Open {
+		names = append(names, SlotNames[sl])
+	}
+	return "open " + strings.Join(names, ", ")
 }

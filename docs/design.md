@@ -8,7 +8,9 @@ leaves out.
 
 - 12 weeks from Monday 3 January 1977, four slots a day. The tour ends with the quarterly
   review (outstanding / satisfactory / unsatisfactory), or early if you're expelled.
-- Fixed places: your office, the Hotel Torni bar, Café Ekberg. Everything else is an event.
+- Fixed places: your office (morning to evening), the Hotel Torni bar (afternoon to night) and
+  Café Ekberg (morning and afternoon). Closed places are shown but can't be chosen, and
+  characters' routines are validated against opening hours. Everything else is an event.
 - 14 hand-written characters with routines, ties, hidden facts, cover stories, levers and
   portrait looks. HQ files on known figures are incomplete, never wrong.
 - Peg (the assistant) turns free text into a plan: event or meeting, day, slot, venue, guests,
@@ -34,3 +36,15 @@ leaves out.
 - Counter-surveillance and travel risk (deferred in the design).
 - Snapshots of the event log (games are small; full replay is fast).
 - World generation by AI (the cast is hand-written).
+
+## Flow conventions (UX pass, Dec 2026)
+
+- Anything that costs time says so on its button: "Leave · on to evening", "Stay in and do
+  paperwork until afternoon". Talking never costs time.
+- The top bar shows the four parts of the day as dots.
+- Choosing a place or staying in while you have a booking right now asks before skipping it.
+- Unconfirmed proposals lapse when their time passes and can't be confirmed late.
+- In conversations, your line appears at once with a typing indicator; what you learned shows
+  as chips under the reply, not toasts. Unsent text survives errors and screen changes.
+- Tabs: Town (Scene while you're out), Peg, Calendar (grouped by day), Files (met, then HQ
+  files not yet met), HQ (review date, requirements, cables).

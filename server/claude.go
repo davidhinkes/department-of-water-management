@@ -29,13 +29,13 @@ func (c *claudeAI) Call(ctx context.Context, r game.Request) (json.RawMessage, e
 	if model == "" {
 		model = c.models["quick"]
 	}
-	max := r.Max
-	if max <= 0 {
-		max = 1024
+	maxTokens := r.Max
+	if maxTokens <= 0 {
+		maxTokens = 1024
 	}
 	body := map[string]any{
 		"model":       model,
-		"max_tokens":  max,
+		"max_tokens":  maxTokens,
 		"system":      []map[string]any{{"type": "text", "text": r.System, "cache_control": map[string]string{"type": "ephemeral"}}},
 		"messages":    []map[string]any{{"role": "user", "content": r.Prompt}},
 		"tools":       []map[string]any{{"name": r.Tool, "description": "Give your answer by calling this tool.", "input_schema": r.Schema}},
