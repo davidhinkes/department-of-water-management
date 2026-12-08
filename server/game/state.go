@@ -40,6 +40,8 @@ type CharState struct {
 	Claims      []Claim  `json:"claims"`
 	Notes       []string `json:"notes"`
 	Learned     []string `json:"learned"`
+	LearnedAt   []int    `json:"learned_at"` // when each fact in Learned came out (day*4+slot)
+	NameAt      int      `json:"name_at"`    // when you learned their name, -1 if not (or known from a file)
 }
 
 type Plan struct {
@@ -109,6 +111,7 @@ type State struct {
 	Signs      []Cable // warning signs you've noticed, by day
 	SignsSeen  int     // how many of the content's signs have shown
 	Detentions int
+	Found      []*Place // places the player went to on their own, added to their map
 	Interro    *Interrogation
 	Over       bool
 	EndReason  string
@@ -120,7 +123,7 @@ type State struct {
 func NewState(c *Content) *State {
 	s := &State{Chars: map[string]*CharState{}, Where: map[string]string{}, Disclosed: map[string]string{}}
 	for _, ch := range c.Characters {
-		s.Chars[ch.ID] = &CharState{KnownName: ch.Known}
+		s.Chars[ch.ID] = &CharState{KnownName: ch.Known, NameAt: -1}
 	}
 	return s
 }
@@ -210,6 +213,9 @@ type (
 		Talked  []string `json:"talked"`
 		Learned []string `json:"learned"`
 	}
+	PlaceFound struct {
+		Place Place `json:"place"`
+	}
 	SignSeen struct {
 		Text string `json:"text"`
 	}
@@ -291,6 +297,7 @@ func (s *State) Apply(e Event) error {
 		var p CharFlag
 		dec(&p)
 		s.Chars[p.Char].KnownName = true
+		s.Chars[p.Char].NameAt = e.Day*4 + e.Slot
 	case "Recruited":
 		var p CharFlag
 		dec(&p)
@@ -311,6 +318,7 @@ func (s *State) Apply(e Event) error {
 		c := s.Chars[p.Char]
 		if !contains(c.Learned, p.Fact) {
 			c.Learned = append(c.Learned, p.Fact)
+			c.LearnedAt = append(c.LearnedAt, e.Day*4+e.Slot)
 		}
 	case "ClaimMade":
 		var p ClaimMade
@@ -370,6 +378,11 @@ func (s *State) Apply(e Event) error {
 		s.Scene = nil
 		s.Interro = &Interrogation{Active: true}
 		s.Detentions++
+	case "PlaceFound":
+		var p PlaceFound
+		dec(&p)
+		pl := p.Place
+		s.Found = append(s.Found, &pl)
 	case "SignSeen":
 		var p SignSeen
 		dec(&p)

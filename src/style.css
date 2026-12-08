@@ -362,3 +362,18 @@ textarea, input { font-family: var(--body); border-radius: 3px; }
 textarea::placeholder, input::placeholder { font-style: italic; }
 .topbar .week { font-weight: 400; color: var(--frost); }
 .purse .staff { font-family: var(--body); font-size: .78rem; }
+
+.encounter { padding: 8px 0; border-bottom: 1px solid var(--paper-2); }
+.encounter:last-child { border-bottom: 0; }
+.enc-when { font-family: var(--sc); font-weight: 600; letter-spacing: .04em; color: var(--brick); }
+.enc-what { font-size: .92rem; color: #4a4f58; }
+.enc-learned { font-family: var(--type); font-size: .85rem; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--amber); }
+
+.foundlist { display: grid; gap: 8px; }
+.found { text-align: left; background: var(--night-2); border: 1px solid var(--night-3); border-radius: 3px; padding: 10px 12px; }
+.found.closed { opacity: .45; }
+.elsewhere { margin-top: 16px; background: var(--night-2); border: 1px solid var(--night-3); border-radius: 3px; padding: 12px 14px; }
+.elsewhere .hint { margin: 4px 0 8px; font-size: .9rem; }
+.elsewhere .row { flex-wrap: nowrap; margin-top: 0; }
+.elsewhere input { flex: 1; min-width: 0; }
+.elsewhere .primary { flex: none; padding: 9px 16px; min-height: 44px; }

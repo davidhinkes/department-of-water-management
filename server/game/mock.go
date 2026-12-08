@@ -77,6 +77,14 @@ func (MockAI) Call(_ context.Context, r Request) (json.RawMessage, error) {
 			rep.Plan = &planReply{Kind: "meeting", Title: "Lunch", Day: day + 1, Slot: 1, Venue: "Restaurant Savoy.", Invitees: []string{handleFor(r.Prompt, who)}, Size: "small", Tags: []string{"dinner"}, Cost: 60}
 		}
 		out = rep
+	case "place":
+		said := strings.TrimSpace(strings.SplitN(r.Prompt, "go to ", 2)[1])
+		said = strings.Trim(said, `"`)
+		if strings.Contains(strings.ToLower(said), "moon") {
+			out = placeReply{Exists: false, Reason: "(offline) Not in 1977."}
+		} else {
+			out = placeReply{Exists: true, Name: said, Desc: "(offline) Steam, birch whisks and old men arguing about hockey.", Open: []int{0, 1, 2}, Tags: []string{"sauna"}}
+		}
 	case "interrogation":
 		out = interroReply{Reply: "(offline) And why would a water engineer need to know that?", Credibility: 3}
 	case "summary":

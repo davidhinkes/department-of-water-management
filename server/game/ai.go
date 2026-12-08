@@ -111,7 +111,7 @@ func placeName(t *Tx, place string) string {
 			return p.Title + " (" + p.Venue + ")"
 		}
 	}
-	if p := t.C.Place(place); p != nil {
+	if p := t.place(place); p != nil {
 		return p.Name
 	}
 	return "somewhere else (home, work or elsewhere in town)"
@@ -422,4 +422,38 @@ func summaryRequest(t *Tx, id string, upto int) Request {
 	u.WriteString(transcript(t, id, cs.Lines[cs.SummaryUpto:upto]))
 	fmt.Fprintf(&u, "\nWrite %s's memory of everything so far with the attaché, in under 150 words, from %s's point of view: what was discussed, promised, revealed, lied about, and how they feel about the attaché.", ch.Name, ch.Name)
 	return Request{Role: "summary", Tier: "quick", System: "You summarize conversations in a spy game for a character's memory. Be concrete and brief.", Prompt: u.String(), Tool: "remember", Max: 500, Schema: obj(map[string]any{"summary": str()}, "summary")}
+}
+
+// ---------- places found in play ----------
+
+type placeReply struct {
+	Exists bool     `json:"exists"`
+	Name   string   `json:"name"`
+	Desc   string   `json:"desc"`
+	Open   []int    `json:"open"`
+	Tags   []string `json:"tags"`
+	Reason string   `json:"reason"`
+}
+
+func placeRequest(t *Tx, text string) Request {
+	sys := setting + `
+
+You keep the game's map. The attaché wants to go somewhere on their own. Decide whether it is a real or plausible place in Helsinki (or a short tram, taxi or ferry ride away) that a foreign diplomat could simply walk into in early 1977: a public sauna, a market, a church, a restaurant, a museum, a park, a hotel, a harbor. Prefer real places that existed then, described accurately for 1977. A private home, an office or an embassy without an invitation doesn't count: say why in reason (for example "You'd need an invitation; ask Peg to set up a meeting"). Something that didn't exist in 1977 doesn't count either.
+
+Fill in:
+- exists: true if the attaché can go there.
+- name: its proper name, short.
+- desc: two or three sentences of what it's like in winter, at this time of day, in the game's voice.
+- open: the parts of the day it's open (0 morning, 1 afternoon, 2 evening, 3 night).
+- tags: who it might attract, from: sauna, water, fishing, jazz, poker, illicit, lecture, official, diplomatic, trade, film, dinner.
+- reason: only when exists is false.`
+	prompt := fmt.Sprintf("NOW: %s.\nThe attaché says: go to %q", t.When(t.S.Day, t.S.Slot), text)
+	return Request{Role: "place", Tier: "quick", System: sys, Prompt: prompt, Tool: "place", Max: 500, Schema: obj(map[string]any{
+		"exists": map[string]any{"type": "boolean"},
+		"name":   str(),
+		"desc":   str(),
+		"open":   map[string]any{"type": "array", "items": map[string]any{"type": "integer", "enum": []any{0, 1, 2, 3}}},
+		"tags":   map[string]any{"type": "array", "items": str()},
+		"reason": str(),
+	}, "exists", "name", "desc", "open", "tags")}
 }

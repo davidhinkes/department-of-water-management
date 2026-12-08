@@ -425,3 +425,50 @@ func TestL7EndingListsAreNeverNull(t *testing.T) {
 		t.Fatal("ending lists must be [] not null")
 	}
 }
+
+func TestFilesLogEncountersNotTranscripts(t *testing.T) {
+	h := newHarness(t)
+	h.must(func(tx *Tx) error { return tx.GoTo("ekberg") })
+	s := h.state()
+	if len(s.Scene.Present) == 0 {
+		t.Skip("nobody at the café on this seed")
+	}
+	id := s.Scene.Present[0]
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), id, "What's your name?") })
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), id, "Nice to meet you.") })
+	v := BuildView(h.c, h.state(), nil)
+	for _, p := range v.People {
+		if p.ID == Handle(h.state(), id) {
+			if len(p.Encounters) != 1 || p.Encounters[0].Lines != 2 || p.Encounters[0].Where != "Café Ekberg" {
+				t.Fatalf("encounters = %+v", p.Encounters)
+			}
+			return
+		}
+	}
+	t.Fatal("person missing from files")
+}
+
+func TestGoingSomewhereNewAddsItToTheMap(t *testing.T) {
+	h := newHarness(t)
+	h.must(func(tx *Tx) error { return tx.GoSomewhere(context.Background(), "Kotiharju Sauna") })
+	s := h.state()
+	if len(s.Found) != 1 || s.Scene == nil || s.Scene.Name != "Kotiharju Sauna" {
+		t.Fatalf("expected to be at the sauna, found %d places, scene %+v", len(s.Found), s.Scene)
+	}
+	h.must(func(tx *Tx) error { return tx.Leave(context.Background()) })
+	h.must(func(tx *Tx) error { return tx.GoSomewhere(context.Background(), "kotiharju sauna") })
+	if len(h.state().Found) != 1 {
+		t.Fatal("a second visit should reuse the place, not add another")
+	}
+	if _, err := h.do(func(tx *Tx) error { return tx.GoSomewhere(context.Background(), "the moon") }); err == nil {
+		t.Fatal("impossible places should be refused with a reason")
+	}
+	v := BuildView(h.c, h.state(), nil)
+	found := false
+	for _, p := range v.Places {
+		found = found || (p.Found && p.Name == "Kotiharju Sauna")
+	}
+	if !found {
+		t.Fatal("the sauna should be on the map")
+	}
+}

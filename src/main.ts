@@ -16,10 +16,11 @@ type Plan = {
 type Person = {
   id: string; label: string; look: Look; name?: string; descriptor: string; role?: string; file?: string[];
   learned?: string[]; notes?: string[]; asset: boolean; met: boolean; lines: Line[]; mood?: string;
+  encounters: { when: string; where?: string; lines: number; name?: boolean; learned?: string[] }[];
 };
 type View = {
   name: string; day: number; slot: number; when: string; date: string; week: number; weeks: number;
-  budget: number; staff: number; places: { id: string; name: string; open: boolean; hours: string }[];
+  budget: number; staff: number; places: { id: string; name: string; open: boolean; hours: string; found?: boolean }[];
   scene?: { kind: string; name: string; desc: string; present: PersonRef[] };
   assistant: Line[]; plans: Plan[]; people: Person[]; cables: { when: string; text: string }[];
   requirements: { id: string; title: string; detail: string; got: number; of: number }[];
@@ -286,11 +287,32 @@ function town(v: View, m: HTMLElement) {
       h("div", { class: "row go-row" }, h("span", { class: "go" }, "Go now →"))));
   }
   const grid = h("div", { class: "places" });
-  for (const p of v.places) {
+  for (const p of v.places.filter((p) => !p.found)) {
     grid.append(h("button", { class: "place" + (p.open ? "" : " closed"), disabled: !p.open, onclick: () => goPlace(p.id) },
       svg(placeArt(p.id, v.slot)), h("span", { class: "pname" }, p.name, h("small", {}, p.open ? p.hours : "Closed now"))));
   }
   m.append(grid);
+  const found = v.places.filter((p) => p.found);
+  if (found.length) {
+    m.append(h("h3", { class: "dayhead" }, "Places you've found"));
+    m.append(h("div", { class: "foundlist" }, ...found.map((p) =>
+      h("button", { class: "found" + (p.open ? "" : " closed"), disabled: !p.open, onclick: () => goPlace(p.id) },
+        h("span", { class: "pname" }, p.name, h("small", {}, p.open ? p.hours : "Closed now"))))));
+  }
+  const where = h("input", { placeholder: "A sauna, a market, a church…", maxlength: 120, enterkeyhint: "go" }) as HTMLInputElement;
+  where.value = drafts["where"] || "";
+  where.addEventListener("input", () => (drafts["where"] = where.value));
+  const goWhere = () => {
+    const t = where.value.trim();
+    if (!t || busy) return;
+    if (booked && !confirm(`You have "${booked.title}" right now. Skip it?`)) return;
+    act({ action: "goto_somewhere", text: t }, "Finding your way…", "where");
+  };
+  where.addEventListener("keydown", (e) => { if (e.key === "Enter") goWhere(); });
+  m.append(h("div", { class: "elsewhere" },
+    h("div", { class: "kicker" }, "Somewhere else"),
+    h("p", { class: "hint" }, "Name anywhere in Helsinki you could walk into. It goes on your map."),
+    h("div", { class: "row" }, where, h("button", { class: "primary", onclick: goWhere }, "Go"))));
   if (v.slot === 3) m.append(h("button", { class: "ghost wide", onclick: () => { if (!booked || confirm(`You have "${booked.title}" right now. Skip it?`)) act({ action: "wait" }); } }, "Go home to bed · on to tomorrow morning"));
   else m.append(h("p", { class: "hint" }, "Want a quiet one? Your office counts: paperwork, and sometimes a visitor."));
   if (v.sign) m.append(h("p", { class: "sign" }, v.sign));
@@ -449,7 +471,11 @@ function fileView(p: Person, m: HTMLElement) {
       p.file?.length ? h("div", { class: "fsec" }, h("h4", {}, "HQ file"), ...p.file.map((f) => h("p", { class: "typed" }, f))) : null,
       p.learned?.length ? h("div", { class: "fsec" }, h("h4", {}, "What you've learned"), ...p.learned.map((f) => h("p", { class: "typed" }, f))) : null,
       h("div", { class: "fsec" }, h("h4", {}, "Your notes"), ...(p.notes || []).map((n) => h("p", { class: "note" }, n)), noteBox, h("button", { class: "ghost small", onclick: () => noteBox.value.trim() && act({ action: "note", char: p.id, text: noteBox.value }) }, "Add note")),
-      p.lines.length ? h("div", { class: "fsec" }, h("h4", {}, "Conversations"), transcriptEl(p.lines, p.label)) : null,
+      p.encounters?.length ? h("div", { class: "fsec" }, h("h4", {}, "Contact log"),
+        ...p.encounters.map((e) => h("div", { class: "encounter" },
+          h("div", { class: "enc-when" }, e.when + (e.where ? " · " + e.where : "")),
+          h("div", { class: "enc-what" }, `Spoke ${e.lines === 1 ? "briefly" : `at some length (${e.lines} exchanges)`}${e.name ? "; learned their name" : ""}.`),
+          ...(e.learned || []).map((t) => h("div", { class: "enc-learned" }, t))))) : null,
     ),
   );
 }

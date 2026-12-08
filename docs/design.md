@@ -73,3 +73,15 @@ jokes, and the game is happy to get outlandish when the player pushes it. Seduct
 traps stay suggestive and fade to black. Violence is threatened or offstage, never gory. No
 real-world instructions for weapons, drugs or crimes. The rule lives in the shared `setting`
 prompt, so every character, Peg and the interrogator follow it.
+
+## Going somewhere on your own (Dec 2026)
+
+Town has a "Somewhere else" box. The player names a place ("Kotiharju Sauna"); the first time,
+a place call decides whether it's somewhere a diplomat could walk into in Helsinki in 1977,
+and describes it with opening hours and tags. The engine records it (`PlaceFound`) and it joins
+the map under "Places you've found." Private homes, offices and embassies need an invitation
+(Peg sets up a meeting instead). Regulars whose tags match a found place may turn up there
+(up to 30%), instead of wherever their routine would put them. At most 30 found places.
+
+Files now show a contact log instead of transcripts: each time you talked, where, how much,
+whether you learned their name, and what came out of it.

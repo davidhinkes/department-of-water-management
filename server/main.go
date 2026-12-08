@@ -260,6 +260,8 @@ func (s *server) act(w http.ResponseWriter, r *http.Request) {
 	switch a.Action {
 	case "goto":
 		err = tx.GoTo(a.Place)
+	case "goto_somewhere":
+		err = tx.GoSomewhere(ctx, a.Text)
 	case "attend":
 		err = tx.Attend(a.Plan)
 	case "leave":

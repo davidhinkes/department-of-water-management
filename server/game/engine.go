@@ -246,8 +246,8 @@ func (t *Tx) GoTo(placeID string) error {
 	if t.S.Scene != nil {
 		return rule("Leave first.")
 	}
-	p := t.C.Place(placeID)
-	if p == nil || !p.Fixed {
+	p := t.place(placeID)
+	if p == nil {
 		return rule("No such place.")
 	}
 	if !p.OpenAt(t.S.Slot) {
@@ -255,6 +255,15 @@ func (t *Tx) GoTo(placeID string) error {
 	}
 	var present []string
 	for _, id := range t.charIDs() {
+		// Places found in play are in nobody's routine; regulars whose interests match may
+		// turn up there instead of wherever they'd otherwise be.
+		if !p.Fixed {
+			if _, settled := t.S.Where[whereKey(id, t.S.Day, t.S.Slot)]; !settled {
+				if odds := foundOdds(t.C.Char(id), p); odds > 0 && t.roll("found "+id, odds) {
+					t.emit("WhereaboutsRolled", WhereaboutsRolled{Char: id, Day: t.S.Day, Slot: t.S.Slot, Place: placeID})
+				}
+			}
+		}
 		if t.whereabouts(id, t.S.Day, t.S.Slot) == placeID {
 			present = append(present, id)
 		}
@@ -641,4 +650,106 @@ func Score(c *Content, s *State) (int, []string) {
 	}
 	sort.Strings(lines)
 	return total, lines
+}
+
+// place finds a fixed place or one the player found in play.
+func (t *Tx) place(id string) *Place {
+	if p := t.C.Place(id); p != nil {
+		if p.Fixed {
+			return p
+		}
+		return nil
+	}
+	for _, p := range t.S.Found {
+		if p.ID == id {
+			return p
+		}
+	}
+	return nil
+}
+
+func foundOdds(ch *Character, p *Place) float64 {
+	match := 0
+	for _, tag := range p.Tags {
+		if hasStr(ch.Tags, tag) || hasStr(ch.OnlyAtEvents, tag) {
+			match++
+		}
+	}
+	if match == 0 {
+		return 0
+	}
+	return math.Min(0.1*float64(match), 0.3)
+}
+
+const maxFound = 30
+
+// GoSomewhere takes the attaché to a place they name: a sauna, a market, a church, anywhere
+// plausible in Helsinki in 1977. The first visit asks the AI what the place is like, then the
+// engine records it as a place on the player's map.
+func (t *Tx) GoSomewhere(ctx context.Context, text string) error {
+	if err := t.live(); err != nil {
+		return err
+	}
+	if t.S.Scene != nil {
+		return rule("Leave first.")
+	}
+	text = truncate(strings.TrimSpace(text), 200)
+	if text == "" {
+		return rule("Where to?")
+	}
+	for _, p := range append(append([]*Place{}, placesPtr(t.C)...), t.S.Found...) {
+		if (p.Fixed || strings.HasPrefix(p.ID, "x")) && strings.EqualFold(p.Name, text) {
+			return t.GoTo(p.ID)
+		}
+	}
+	if len(t.S.Found) >= maxFound {
+		return rule("Your map is full. Pick somewhere you've been.")
+	}
+	out, err := t.AI.Call(ctx, placeRequest(t, text))
+	if err != nil {
+		return err
+	}
+	var r placeReply
+	if err := json.Unmarshal(out, &r); err != nil {
+		return fmt.Errorf("place reply: %w", err)
+	}
+	if !r.Exists || strings.TrimSpace(r.Name) == "" {
+		why := strings.TrimSpace(r.Reason)
+		if why == "" {
+			why = "You can't find any such place in Helsinki."
+		}
+		return ErrRule{why}
+	}
+	for _, p := range t.S.Found {
+		if strings.EqualFold(p.Name, r.Name) {
+			return t.GoTo(p.ID)
+		}
+	}
+	var open []int
+	for _, sl := range r.Open {
+		if sl >= 0 && sl <= 3 && !hasInt(open, sl) {
+			open = append(open, sl)
+		}
+	}
+	var tags []string
+	for _, tag := range r.Tags {
+		if tag = strings.ToLower(strings.TrimSpace(tag)); tag != "" && len(tags) < 6 {
+			tags = append(tags, tag)
+		}
+	}
+	p := Place{ID: fmt.Sprintf("x%d", len(t.S.Found)+1), Name: truncate(strings.TrimSpace(r.Name), 60), Desc: truncate(strings.TrimSpace(r.Desc), 400), Open: open, Tags: tags}
+	t.emit("PlaceFound", PlaceFound{Place: p})
+	if !p.OpenAt(t.S.Slot) {
+		t.notice = append(t.notice, fmt.Sprintf("%s is on your map now, but it's closed in the %s.", p.Name, SlotNames[t.S.Slot]))
+		return nil
+	}
+	return t.GoTo(p.ID)
+}
+
+func placesPtr(c *Content) []*Place {
+	out := make([]*Place, len(c.Places))
+	for i := range c.Places {
+		out[i] = &c.Places[i]
+	}
+	return out
 }

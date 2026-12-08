@@ -44,6 +44,7 @@ type PlaceView struct {
 	Name  string `json:"name"`
 	Open  bool   `json:"open"`
 	Hours string `json:"hours"`
+	Found bool   `json:"found,omitempty"` // added to the map in play
 }
 
 type SceneView struct {
@@ -82,6 +83,15 @@ type PersonView struct {
 	Mood       string         `json:"mood,omitempty"` // how they seem to feel about you
 	Met        bool           `json:"met"`
 	Lines      []Line         `json:"lines"`
+	Encounters []Encounter    `json:"encounters"` // the file's log: when and where you talked, what came of it
+}
+
+type Encounter struct {
+	When    string   `json:"when"`
+	Where   string   `json:"where,omitempty"`
+	Lines   int      `json:"lines"` // how many things you said
+	Name    bool     `json:"name,omitempty"`
+	Learned []string `json:"learned,omitempty"`
 }
 
 type CableView struct {
@@ -146,6 +156,9 @@ func BuildView(c *Content, s *State, notices []string) View {
 			v.Places = append(v.Places, PlaceView{ID: p.ID, Name: p.Name, Open: p.OpenAt(s.Slot), Hours: hours(&p)})
 		}
 	}
+	for _, p := range s.Found {
+		v.Places = append(v.Places, PlaceView{ID: p.ID, Name: p.Name, Open: p.OpenAt(s.Slot), Hours: hours(p), Found: true})
+	}
 	if sc := s.Scene; sc != nil {
 		sv := &SceneView{Kind: sc.Kind, Name: sc.Name, Desc: sc.Desc, Present: []PersonRef{}} // never null (L5)
 		for _, id := range sc.Present {
@@ -187,6 +200,7 @@ func BuildView(c *Content, s *State, notices []string) View {
 		if cs.Met {
 			pv.Mood = moodWord(cs)
 		}
+		pv.Encounters = encounters(c, s, ch.ID)
 		if ch.Known {
 			pv.Role, pv.File = ch.Role, ch.File
 		}
@@ -304,4 +318,45 @@ func missed(c *Content, s *State) []string {
 		}
 	}
 	return out
+}
+
+// encounters condenses a conversation history into a log: one entry per time you talked.
+func encounters(c *Content, s *State, id string) []Encounter {
+	cs := s.Chars[id]
+	out := []Encounter{}
+	last := -1
+	for _, l := range cs.Lines {
+		k := l.Day*4 + l.Slot
+		if k != last {
+			last = k
+			e := Encounter{When: When(c, l.Day, l.Slot), Where: whereName(c, s, s.Where[whereKey(id, l.Day, l.Slot)]), Name: cs.NameAt == k}
+			for i, f := range cs.Learned {
+				if i < len(cs.LearnedAt) && cs.LearnedAt[i] == k {
+					e.Learned = append(e.Learned, c.FactText(id, f))
+				}
+			}
+			out = append(out, e)
+		}
+		if l.Speaker == "you" {
+			out[len(out)-1].Lines++
+		}
+	}
+	return out
+}
+
+func whereName(c *Content, s *State, place string) string {
+	for _, p := range s.Found {
+		if p.ID == place {
+			return p.Name
+		}
+	}
+	if strings.HasPrefix(place, "plan:") {
+		if p := s.Plan(strings.TrimPrefix(place, "plan:")); p != nil {
+			return p.Title
+		}
+	}
+	if p := c.Place(place); p != nil {
+		return p.Name
+	}
+	return ""
 }
