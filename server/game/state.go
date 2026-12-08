@@ -266,12 +266,8 @@ func (s *State) Apply(e Event) error {
 	case "SceneEntered":
 		var p SceneEntered
 		dec(&p)
+		// Being in the same room isn't meeting someone: Met is set only once you speak (LineSpoken).
 		s.Scene = &Scene{Kind: p.Kind, Place: p.Place, Name: p.Name, Desc: p.Desc, PlanID: p.PlanID, Present: p.Present, KGBWatched: p.KGBWatched, Gained: map[string]int{}, Talked: map[string]bool{}}
-		for _, id := range p.Present {
-			if c := s.Chars[id]; c != nil {
-				c.Met = true
-			}
-		}
 	case "SceneLeft":
 		s.Scene = nil
 	case "LineSpoken":

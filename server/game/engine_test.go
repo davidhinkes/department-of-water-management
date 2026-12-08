@@ -478,3 +478,21 @@ func TestSentencesEndAtAFullStop(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestYouMeetPeopleByTalkingNotByBeingInTheRoom(t *testing.T) {
+	h := newHarness(t)
+	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "place", Place: "torni", Name: "Torni", Present: []string{"salo", "harmon"}}))
+	if s := h.state(); s.Chars["salo"].Met || s.Chars["harmon"].Met {
+		t.Fatal("sharing a room shouldn't count as meeting")
+	}
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "harmon", "Evening.") })
+	s := h.state()
+	if !s.Chars["harmon"].Met || s.Chars["salo"].Met {
+		t.Fatal("only the person you spoke to is met")
+	}
+	for _, p := range BuildView(h.c, s, nil).People {
+		if p.ID == Handle(s, "salo") {
+			t.Fatal("someone you never spoke to shouldn't have a file")
+		}
+	}
+}
