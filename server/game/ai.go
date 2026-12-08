@@ -68,7 +68,9 @@ type interroReply struct {
 
 const setting = `The setting: Helsinki, Finland, January to March 1977. Finland is neutral but lives in the Soviet Union's shadow. Winter: dark by mid-afternoon, snow, frozen harbor. No mobile phones or internet; people meet face to face, phone landlines, write letters.
 
-The player character is "the attaché": an American posted to the US Embassy as attaché of the U.S. Department of Water Management, officially studying how Finland handles water (pipes, runoff, agriculture, cleanup, contamination) so America can do better. In truth the attaché is a CIA case officer. Running joke: the Department of Water Management is famously bad at water management (their own office ceiling leaks). Most people find the job title faintly absurd.`
+The player character is "the attaché": an American posted to the US Embassy as attaché of the U.S. Department of Water Management, officially studying how Finland handles water (pipes, runoff, agriculture, cleanup, contamination) so America can do better. In truth the attaché is a CIA case officer. Running joke: the Department of Water Management is famously bad at water management (their own office ceiling leaks). Most people find the job title faintly absurd.
+
+Keep it 1977: never mention buildings, institutions, technology or events that did not exist by early 1977.`
 
 func trustWords(n int) string {
 	return []string{
