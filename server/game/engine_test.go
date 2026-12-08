@@ -472,3 +472,9 @@ func TestGoingSomewhereNewAddsItToTheMap(t *testing.T) {
 		t.Fatal("the sauna should be on the map")
 	}
 }
+
+func TestSentencesEndAtAFullStop(t *testing.T) {
+	if got := sentences("One. Two two two.", 10); got != "One." {
+		t.Fatalf("got %q", got)
+	}
+}

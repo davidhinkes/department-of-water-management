@@ -443,7 +443,7 @@ You keep the game's map. The attaché wants to go somewhere on their own. Decide
 Fill in:
 - exists: true if the attaché can go there.
 - name: its proper name, short.
-- desc: two or three sentences of what it's like in winter, at this time of day, in the game's voice.
+- desc: two short sentences (under 60 words) of what it's like in winter, at this time of day, in the game's voice.
 - open: the parts of the day it's open (0 morning, 1 afternoon, 2 evening, 3 night).
 - tags: who it might attract, from: sauna, water, fishing, jazz, poker, illicit, lecture, official, diplomatic, trade, film, dinner.
 - reason: only when exists is false.`

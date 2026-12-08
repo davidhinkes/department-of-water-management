@@ -737,13 +737,25 @@ func (t *Tx) GoSomewhere(ctx context.Context, text string) error {
 			tags = append(tags, tag)
 		}
 	}
-	p := Place{ID: fmt.Sprintf("x%d", len(t.S.Found)+1), Name: truncate(strings.TrimSpace(r.Name), 60), Desc: truncate(strings.TrimSpace(r.Desc), 400), Open: open, Tags: tags}
+	p := Place{ID: fmt.Sprintf("x%d", len(t.S.Found)+1), Name: truncate(strings.TrimSpace(r.Name), 60), Desc: sentences(strings.TrimSpace(r.Desc), 500), Open: open, Tags: tags}
 	t.emit("PlaceFound", PlaceFound{Place: p})
 	if !p.OpenAt(t.S.Slot) {
 		t.notice = append(t.notice, fmt.Sprintf("%s is on your map now, but it's closed in the %s.", p.Name, SlotNames[t.S.Slot]))
 		return nil
 	}
 	return t.GoTo(p.ID)
+}
+
+// sentences trims text to at most n bytes, ending at the last full sentence that fits.
+func sentences(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	cut := truncate(s, n)
+	if i := strings.LastIndexAny(cut, ".!?"); i > 0 {
+		return cut[:i+1]
+	}
+	return cut
 }
 
 func placesPtr(c *Content) []*Place {
