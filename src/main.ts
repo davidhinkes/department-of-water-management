@@ -137,7 +137,7 @@ function render() {
   if (!view) return title();
   if (view.interrogation) return interrogation(view);
   if (view.over) return ending(view);
-  if (talkingTo && view.scene?.present.some((p) => p.id === talkingTo)) return conversation(view);
+  if (talkingTo && view.scene?.present?.some((p) => p.id === talkingTo)) return conversation(view);
   talkingTo = "";
 
   app.append(topbar(view));
@@ -235,6 +235,7 @@ function town(v: View, m: HTMLElement) {
 
 function scene(v: View, m: HTMLElement) {
   const s = v.scene!;
+  s.present = s.present || [];
   m.append(h("div", { class: "scene-head" }, h("div", { class: "kicker" }, s.kind === "place" ? SLOTS[v.slot] : s.kind === "meeting" ? "Meeting" : "Event"), h("h2", {}, s.name), h("p", { class: "desc" }, s.desc)));
   if (!s.present.length) m.append(h("p", { class: "empty" }, "Nobody here you'd want to talk to."));
   const grid = h("div", { class: "people" });

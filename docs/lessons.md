@@ -11,6 +11,7 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L2 | Strangers named themselves in stage directions | prompt rule + live check |
 | L3 | Peg invented calendar events | prompt (full calendar in context) + live check |
 | L4 | Anachronisms from the model | prompt rule |
+| L5 | An empty room crashed the client | test `TestL5EmptySceneSendsAnEmptyList` + client guard |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -36,3 +37,10 @@ Rule: any assistant that's asked about state must have that state in its prompt.
 
 The inspector asked about a wastewater plant that opened in 1994 and an institute founded in
 1995. The setting now tells every character to keep to what existed by early 1977.
+
+## L5. An empty room crashed the client (Dec 2026, live playthrough)
+
+Walking into the Torni when nobody was there showed "Cannot read properties of null". Go
+encodes a nil slice as `null`, and the client read `present.length`. The view now always sends
+lists as `[]`, and the scene screen guards against null anyway. The offline playthrough never
+hit it because its rolls always put someone in the bar (Mens Rea L8: run the live one).

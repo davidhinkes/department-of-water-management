@@ -122,7 +122,7 @@ func BuildView(c *Content, s *State, notices []string) View {
 		}
 	}
 	if sc := s.Scene; sc != nil {
-		sv := &SceneView{Kind: sc.Kind, Name: sc.Name, Desc: sc.Desc}
+		sv := &SceneView{Kind: sc.Kind, Name: sc.Name, Desc: sc.Desc, Present: []PersonRef{}} // never null (L5)
 		for _, id := range sc.Present {
 			sv.Present = append(sv.Present, PersonRef{ID: Handle(s, id), Label: DisplayName(c, s, id), Look: c.Char(id).Look})
 		}
@@ -187,6 +187,12 @@ func BuildView(c *Content, s *State, notices []string) View {
 	}
 	if v.Assistant == nil {
 		v.Assistant = []Line{}
+	}
+	if v.Plans == nil {
+		v.Plans = []PlanView{}
+	}
+	if v.People == nil {
+		v.People = []PersonView{}
 	}
 	return v
 }

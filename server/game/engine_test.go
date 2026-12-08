@@ -306,3 +306,12 @@ func TestTalkAtAKGBFrontReachesTheFinns(t *testing.T) {
 		t.Fatalf("loose talk at a KGB front should reach the Security Police (suspicion %d)", s.Suspicion)
 	}
 }
+
+func TestL5EmptySceneSendsAnEmptyList(t *testing.T) {
+	h := newHarness(t)
+	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "place", Place: "torni", Name: "Torni"}))
+	b, _ := json.Marshal(BuildView(h.c, h.state(), nil))
+	if !strings.Contains(string(b), `"present":[]`) {
+		t.Fatal("an empty room must send present: [], not null")
+	}
+}
