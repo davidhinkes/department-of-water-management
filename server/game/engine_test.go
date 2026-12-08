@@ -366,3 +366,53 @@ func TestPlacesKeepOpeningHours(t *testing.T) {
 		t.Fatal("the Torni bar shouldn't be open in the morning")
 	}
 }
+
+func TestWarningSignsAppearAsSuspicionRises(t *testing.T) {
+	h := newHarness(t)
+	h.log = append(h.log, mkEvent(h, "SuspicionChanged", SuspicionChanged{Delta: 40}))
+	for i := 0; i < 4; i++ { // to the next morning
+		h.must(func(tx *Tx) error { return tx.Wait() })
+	}
+	s := h.state()
+	if len(s.Signs) < 2 {
+		t.Fatalf("suspicion near 40 should show two warning signs, got %d", len(s.Signs))
+	}
+	if v := BuildView(h.c, s, nil); s.Interro == nil && (v.Briefing == nil || len(v.Briefing.Signs) == 0) {
+		t.Fatal("the morning briefing should list new signs")
+	}
+}
+
+func TestANewProposalReplacesTheOld(t *testing.T) {
+	h := newHarness(t)
+	h.must(func(tx *Tx) error { return tx.AskAssistant(context.Background(), "jazz party") })
+	first := proposed(h.state()).ID
+	h.must(func(tx *Tx) error { return tx.AskAssistant(context.Background(), "actually a poker night") })
+	s := h.state()
+	if s.Plan(first).Status != "withdrawn" || proposed(s) == nil || proposed(s).ID == first {
+		t.Fatal("the second proposal should replace the first")
+	}
+}
+
+func TestAnEventRemembersWhoYouTalkedTo(t *testing.T) {
+	h := newHarness(t)
+	h.ai = fakeAI{role: "npc", out: npcReply{Reply: "Skål.", Trust: 1}}
+	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "event", Place: "plan:c1", Name: "Reception", PlanID: "c1", Present: []string{"nordstrom"}}))
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "nordstrom", "Lovely party.") })
+	h.must(func(tx *Tx) error { return tx.Leave(context.Background()) })
+	if p := h.state().Plan("c1"); len(p.Talked) != 1 || p.Talked[0] != "nordstrom" {
+		t.Fatalf("event summary missing: %+v", p.Talked)
+	}
+}
+
+func TestNoExpulsionOnAFirstDetention(t *testing.T) {
+	h := newHarness(t)
+	h.ai = fakeAI{role: "interrogation", out: interroReply{Reply: "I see.", Credibility: 1}}
+	h.log = append(h.log, mkEvent(h, "SuspicionChanged", SuspicionChanged{Delta: 150}))
+	h.log = append(h.log, mkEvent(h, "Detained", struct{}{}))
+	for h.state().Interro.Active {
+		h.must(func(tx *Tx) error { return tx.Answer(context.Background(), "Pipes.") })
+	}
+	if o := h.state().Interro.Outcome; o == "expelled" {
+		t.Fatal("a first detention should never end in expulsion")
+	}
+}

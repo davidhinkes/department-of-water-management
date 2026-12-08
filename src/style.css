@@ -177,7 +177,7 @@ textarea:focus, input:focus { outline: 2px solid var(--amber); }
 /* ---------- added in the UX pass ---------- */
 .dots-day { display: inline-flex; align-items: center; gap: 3px; margin-right: 7px; vertical-align: middle; }
 .dots-day i { flex: none; width: 7px; height: 7px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--frost); display: block; }
-.dots-day i.past { background: var(--frost); opacity: .45; }
+.dots-day i.gone { background: var(--frost); opacity: .45; }
 .dots-day i.now { background: var(--amber); border-color: var(--amber); }
 .place.closed { opacity: .45; filter: grayscale(.6); }
 .pname { display: flex; flex-direction: column; }
@@ -198,3 +198,18 @@ textarea:focus, input:focus { outline: 2px solid var(--amber); }
 @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 .composer.busy textarea { opacity: .6; }
 .send:disabled { opacity: .5; }
+
+.sign { background: rgba(192,57,43,.12); border-left: 3px solid var(--red); padding: 8px 10px; border-radius: 6px; font-style: italic; color: #f0c9c2; margin-top: 14px; font-size: .92rem; }
+.tag.mood { border-color: var(--copper); color: #9fd1bb; }
+.tag.mood.wary-of-you, .tag.mood.guarded { border-color: var(--red); color: #f0a99f; }
+.tag.mood.working-for-you { border-color: var(--amber); color: var(--amber); }
+.dossier .tag.mood { color: var(--brick); border-color: var(--brick); }
+.learned-line { font-family: var(--type); font-size: .82rem; background: #f6efd9; border-left: 3px solid var(--amber); padding: 5px 8px; margin-top: 6px; }
+.debrief { text-align: left; max-width: 30em; color: var(--frost); font-size: .92rem; line-height: 1.45; }
+.brief { position: fixed; inset: 0; z-index: 25; background: rgba(5,10,18,.72); display: flex; align-items: flex-end; justify-content: center; padding: 16px 12px calc(16px + var(--safe-b)); }
+.brief-card { width: 100%; max-width: 520px; background: var(--paper); color: var(--ink); border-radius: 16px; padding: 18px; box-shadow: 0 -10px 40px rgba(0,0,0,.5); max-height: 80dvh; overflow-y: auto; }
+.brief-card .kicker { color: var(--brick); }
+.brief-sec h4 { font-family: var(--display); letter-spacing: .12em; text-transform: uppercase; font-size: .72rem; color: var(--brick); margin: 14px 0 4px; }
+.brief-sec p { margin: 4px 0; line-height: 1.4; }
+.brief-sec.typed p { font-family: var(--type); font-size: .88rem; }
+.brief-sec.warn p { font-style: italic; color: #7a1f1f; }

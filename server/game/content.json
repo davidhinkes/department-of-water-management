@@ -12,7 +12,7 @@
       "id": "office",
       "name": "Your office, US Embassy",
       "fixed": true,
-      "desc": "A cramped office at the embassy on Itäinen Puistotie. A water stain on the ceiling is shaped like Lake Ladoga. A bucket catches the drip.",
+      "desc": "A cramped office at the embassy on Itäinen Puistotie. A water stain on the ceiling is shaped like Lake Ladoga, and a bucket catches the drip. Peg types outside. Now and then someone drops by.",
       "open": [
         0,
         1,
@@ -48,7 +48,8 @@
       "detail": "HQ believes the KGB's chief in Helsinki works under trade cover. Confirm who it is.",
       "facts": {
         "F_resident": 40
-      }
+      },
+      "debrief": "Dmitri Kuznetsov, passed over and bitter, would confirm it once he trusted you; so would a cipher clerk you'd recruited."
     },
     {
       "id": "R2",
@@ -57,7 +58,8 @@
       "facts": {
         "F_loviisa_welds": 20,
         "F_loviisa_soviet_staff": 25
-      }
+      },
+      "debrief": "Pekka Rautio, the bearded engineer at the Torni on weekends, knew what was wrong at Loviisa."
     },
     {
       "id": "R3",
@@ -66,7 +68,8 @@
       "facts": {
         "F_ministry_leak": 20,
         "F_leak_name": 30
-      }
+      },
+      "debrief": "Marjatta Kivi, the woman in the green coat at Café Ekberg, typed the cables; her boss was the leak."
     }
   ],
   "opportunities": [
@@ -75,7 +78,8 @@
       "title": "A Soviet cipher clerk in debt",
       "facts": {
         "F_cipher_schedule": 45
-      }
+      },
+      "debrief": "Viktor Sobolev, a cipher clerk deep in card debts, only turned up at poker nights and late at the Torni."
     },
     {
       "id": "O2",
@@ -83,7 +87,8 @@
       "facts": {
         "F_lehto_odd": 10,
         "F_lehto_illegal": 40
-      }
+      },
+      "debrief": "Kari Lehto, the photographer, wasn't from Viipuri at all. Liisa Aaltonen had her doubts."
     }
   ],
   "characters": [
@@ -437,6 +442,17 @@
             5
           ],
           "p": 0.35
+        },
+        {
+          "place": "office",
+          "slots": [
+            1
+          ],
+          "days": [
+            2,
+            4
+          ],
+          "p": 0.15
         }
       ],
       "ties": [
@@ -972,6 +988,17 @@
             4
           ],
           "p": 0.4
+        },
+        {
+          "place": "office",
+          "slots": [
+            0
+          ],
+          "days": [
+            1,
+            3
+          ],
+          "p": 0.2
         }
       ],
       "ties": [
@@ -1239,6 +1266,24 @@
         "lehto": 0.4
       },
       "soviet": true
+    }
+  ],
+  "signs": [
+    {
+      "at": 20,
+      "text": "A gray Saab has been parked across from your building two mornings running. The driver reads the same newspaper both days."
+    },
+    {
+      "at": 35,
+      "text": "Peg says a polite man phoned the embassy asking what exactly the water attaché does all day. He didn't leave a name."
+    },
+    {
+      "at": 50,
+      "text": "Someone has been through your desk. Nothing is missing, but your files are back in the wrong order."
+    },
+    {
+      "at": 65,
+      "text": "Two men in raincoats follow you from the tram stop and don't bother to hide it. You're very close to being picked up."
     }
   ]
 }

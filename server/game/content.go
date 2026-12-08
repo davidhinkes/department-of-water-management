@@ -83,10 +83,17 @@ type Circuit struct {
 }
 
 type Requirement struct {
-	ID     string         `json:"id"`
-	Title  string         `json:"title"`
-	Detail string         `json:"detail"`
-	Facts  map[string]int `json:"facts"`
+	ID      string         `json:"id"`
+	Title   string         `json:"title"`
+	Detail  string         `json:"detail"`
+	Facts   map[string]int `json:"facts"`
+	Debrief string         `json:"debrief"` // shown at the end if it went unreported
+}
+
+// Sign is a warning the player sees once suspicion passes a threshold.
+type Sign struct {
+	At   int    `json:"at"`
+	Text string `json:"text"`
 }
 
 type Content struct {
@@ -103,6 +110,7 @@ type Content struct {
 	Opportunities []Requirement `json:"opportunities"`
 	Characters    []Character   `json:"characters"`
 	Circuit       []Circuit     `json:"circuit"`
+	Signs         []Sign        `json:"signs"`
 
 	start time.Time
 	chars map[string]*Character

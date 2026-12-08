@@ -157,6 +157,10 @@ func (t *Tx) dailyTick() {
 	if t.S.Suspicion > 0 {
 		t.emit("SuspicionChanged", SuspicionChanged{Delta: -2})
 	}
+	// Warning signs: each threshold the Security Police's interest passes shows once.
+	for t.S.SignsSeen < len(t.C.Signs) && t.S.Suspicion >= t.C.Signs[t.S.SignsSeen].At {
+		t.emit("SignSeen", SignSeen{Text: t.C.Signs[t.S.SignsSeen].Text})
+	}
 	// The Security Police may decide to have a word.
 	odds := float64(t.S.Suspicion-25) / 160
 	if odds > 0 && t.roll("detention", odds) {
@@ -395,6 +399,9 @@ func (t *Tx) Leave(ctx context.Context) error {
 	for _, id := range talked {
 		t.summarize(ctx, id)
 	}
+	if sc := t.S.Scene; sc.PlanID != "" {
+		t.emit("SceneSummary", SceneSummary{PlanID: sc.PlanID, Talked: talked, Learned: append([]string{}, sc.Learned...)})
+	}
 	t.emit("SceneLeft", struct{}{})
 	t.advance()
 	return nil
@@ -426,6 +433,12 @@ func (t *Tx) AskAssistant(ctx context.Context, text string) error {
 		if why != "" {
 			reply += "\n\n(" + why + ")"
 		} else {
+			// A new proposal replaces any unconfirmed one ("make it Friday instead").
+			for _, q := range t.S.Plans {
+				if q.Status == "proposed" {
+					t.emit("PlanStatus", PlanStatus{ID: q.ID, Status: "withdrawn"})
+				}
+			}
 			t.emit("PlanProposed", PlanProposed{Plan: pl})
 		}
 	}
@@ -489,7 +502,7 @@ func (t *Tx) checkPlan(r *planReply) (Plan, string) {
 		return p, "Pick morning, afternoon, evening or night."
 	}
 	for _, q := range t.S.Plans {
-		if (q.Status == "confirmed" || q.Status == "proposed") && q.Kind != "invitation" && q.Day == p.Day && q.Slot == p.Slot {
+		if q.Status == "confirmed" && q.Kind != "invitation" && q.Day == p.Day && q.Slot == p.Slot {
 			return p, fmt.Sprintf("You already have %q then.", q.Title)
 		}
 	}

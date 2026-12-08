@@ -35,6 +35,8 @@ type View struct {
 	Review    string         `json:"review"`
 	DaysLeft  int            `json:"days_left"`
 	Questions int            `json:"questions"` // answers an interrogation takes
+	Briefing  *Briefing      `json:"briefing,omitempty"`
+	Sign      string         `json:"sign,omitempty"` // the latest warning sign
 }
 
 type PlaceView struct {
@@ -62,6 +64,8 @@ type PlanView struct {
 	When          string   `json:"when"`
 	Now           bool     `json:"now"`
 	AttendeeNames []string `json:"attendee_names,omitempty"`
+	TalkedNames   []string `json:"talked_names,omitempty"`
+	LearnedTexts  []string `json:"learned_texts,omitempty"`
 }
 
 type PersonView struct {
@@ -75,6 +79,7 @@ type PersonView struct {
 	Learned    []string       `json:"learned,omitempty"`
 	Notes      []string       `json:"notes,omitempty"`
 	Asset      bool           `json:"asset"`
+	Mood       string         `json:"mood,omitempty"` // how they seem to feel about you
 	Met        bool           `json:"met"`
 	Lines      []Line         `json:"lines"`
 }
@@ -97,6 +102,16 @@ type EndView struct {
 	Grade  string   `json:"grade"`
 	Score  int      `json:"score"`
 	Lines  []string `json:"lines"`
+	Missed []string `json:"missed"` // what you could have found
+}
+
+// Briefing is the morning summary: today's bookings and invitations, new cables, warning signs.
+type Briefing struct {
+	Day    int      `json:"day"`
+	Date   string   `json:"date"`
+	Today  []string `json:"today"`
+	Cables []string `json:"cables"`
+	Signs  []string `json:"signs"`
 }
 
 // Handle is the id the client sees for a character. Internal ids are surnames, which would
@@ -150,6 +165,14 @@ func BuildView(c *Content, s *State, notices []string) View {
 		for _, a := range p.Attendees {
 			pv.AttendeeNames = append(pv.AttendeeNames, DisplayName(c, s, a))
 		}
+		for _, a := range p.Talked {
+			pv.TalkedNames = append(pv.TalkedNames, DisplayName(c, s, a))
+		}
+		for _, cf := range p.Learned {
+			if who, f, ok := strings.Cut(cf, ":"); ok {
+				pv.LearnedTexts = append(pv.LearnedTexts, c.FactText(who, f))
+			}
+		}
 		v.Plans = append(v.Plans, pv)
 	}
 	for _, ch := range c.Characters {
@@ -160,6 +183,9 @@ func BuildView(c *Content, s *State, notices []string) View {
 		pv := PersonView{ID: Handle(s, ch.ID), Look: ch.Look, Label: DisplayName(c, s, ch.ID), Descriptor: ch.Descriptor, Asset: cs.Recruited, Met: cs.Met, Notes: cs.Notes, Lines: cs.Lines}
 		if cs.KnownName {
 			pv.Name = ch.Name
+		}
+		if cs.Met {
+			pv.Mood = moodWord(cs)
 		}
 		if ch.Known {
 			pv.Role, pv.File = ch.Role, ch.File
@@ -193,7 +219,12 @@ func BuildView(c *Content, s *State, notices []string) View {
 	}
 	if s.Over {
 		_, lines := Score(c, s)
-		v.End = &EndView{Reason: s.EndReason, Grade: s.Grade, Score: s.Score, Lines: lines}
+		v.End = &EndView{Reason: s.EndReason, Grade: s.Grade, Score: s.Score, Lines: lines, Missed: missed(c, s)}
+	} else if s.Interro == nil {
+		v.Briefing = briefing(c, s)
+	}
+	if n := len(s.Signs); n > 0 {
+		v.Sign = s.Signs[n-1].Text
 	}
 	if v.Assistant == nil {
 		v.Assistant = []Line{}
@@ -216,4 +247,61 @@ func hours(p *Place) string {
 		names = append(names, SlotNames[sl])
 	}
 	return "open " + strings.Join(names, ", ")
+}
+
+func moodWord(cs *CharState) string {
+	switch {
+	case cs.Recruited:
+		return "working for you"
+	case cs.Reported:
+		return "wary of you"
+	}
+	return []string{"guarded", "polite", "friendly", "trusts you", "confides in you", "devoted"}[clamp(cs.Trust, 0, 5)]
+}
+
+// briefing sums up the start of the current day. It only exists in the morning.
+func briefing(c *Content, s *State) *Briefing {
+	if s.Slot != 0 {
+		return nil
+	}
+	b := &Briefing{Day: s.Day, Date: DateLabel(c, s.Day), Today: []string{}, Cables: []string{}, Signs: []string{}}
+	for _, p := range s.Plans {
+		if p.Day == s.Day && (p.Status == "confirmed" || p.Status == "invited") {
+			what := "your " + p.Kind
+			if p.Kind == "invitation" {
+				what = "invitation from " + p.Host
+			}
+			b.Today = append(b.Today, fmt.Sprintf("%s, %s: %s", SlotNames[p.Slot], what, p.Title))
+		}
+	}
+	for _, cb := range s.Cables {
+		if cb.Day == s.Day && s.Day > 0 {
+			b.Cables = append(b.Cables, cb.Text)
+		}
+	}
+	for _, sg := range s.Signs {
+		if sg.Day == s.Day {
+			b.Signs = append(b.Signs, sg.Text)
+		}
+	}
+	return b
+}
+
+// missed lists what HQ wanted, or would have loved, that you never reported.
+func missed(c *Content, s *State) []string {
+	var out []string
+	for _, rs := range [][]Requirement{c.Requirements, c.Opportunities} {
+		for _, r := range rs {
+			got := false
+			for f := range r.Facts {
+				if _, ok := s.Disclosed[f]; ok {
+					got = true
+				}
+			}
+			if !got {
+				out = append(out, r.Title+" "+r.Debrief)
+			}
+		}
+	}
+	return out
 }

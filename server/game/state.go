@@ -57,7 +57,9 @@ type Plan struct {
 	Cost       int      `json:"cost"`
 	Host       string   `json:"host,omitempty"`
 	Assessment string   `json:"assessment,omitempty"`
-	Status     string   `json:"status"` // proposed | confirmed | invited | cancelled | done | missed | declined
+	Status     string   `json:"status"`            // proposed | confirmed | invited | cancelled | withdrawn | lapsed | done | missed | declined
+	Talked     []string `json:"talked,omitempty"`  // after it happened: who you spoke to
+	Learned    []string `json:"learned,omitempty"` // and what you learned ("char:fact")
 	Attendees  []string `json:"attendees,omitempty"`
 }
 
@@ -72,6 +74,7 @@ type Scene struct {
 	KGBWatched bool            // a KGB front or Soviet function: everything you say is noted
 	Gained     map[string]int  // trust gained per character this scene
 	Talked     map[string]bool // characters spoken to this scene
+	Learned    []string        // "char:fact" learned this scene
 }
 
 type Interrogation struct {
@@ -87,28 +90,31 @@ type Cable struct {
 }
 
 type State struct {
-	Seq       int
-	Seed      int64
-	Name      string
-	Day, Slot int
-	Budget    int
-	Staff     int
-	Suspicion int
-	Watched   bool // the Security Police keep a tail on you after an interrogation
-	Chars     map[string]*CharState
-	Where     map[string]string // "char|day|slot" -> place id, "" = elsewhere
-	Scene     *Scene
-	Plans     []*Plan
-	Assistant []Line
-	Disclosed map[string]string // fact id -> who disclosed it
-	Reports   []string          // what the Security Police have heard, in their words
-	Cables    []Cable
-	Interro   *Interrogation
-	Over      bool
-	EndReason string
-	Score     int
-	Grade     string
-	Started   bool
+	Seq        int
+	Seed       int64
+	Name       string
+	Day, Slot  int
+	Budget     int
+	Staff      int
+	Suspicion  int
+	Watched    bool // the Security Police keep a tail on you after an interrogation
+	Chars      map[string]*CharState
+	Where      map[string]string // "char|day|slot" -> place id, "" = elsewhere
+	Scene      *Scene
+	Plans      []*Plan
+	Assistant  []Line
+	Disclosed  map[string]string // fact id -> who disclosed it
+	Reports    []string          // what the Security Police have heard, in their words
+	Cables     []Cable
+	Signs      []Cable // warning signs you've noticed, by day
+	SignsSeen  int     // how many of the content's signs have shown
+	Detentions int
+	Interro    *Interrogation
+	Over       bool
+	EndReason  string
+	Score      int
+	Grade      string
+	Started    bool
 }
 
 func NewState(c *Content) *State {
@@ -199,7 +205,15 @@ type (
 		Text    string `json:"text"`
 	}
 	PlanProposed struct{ Plan Plan }
-	PlanStatus   struct {
+	SceneSummary struct {
+		PlanID  string   `json:"plan_id"`
+		Talked  []string `json:"talked"`
+		Learned []string `json:"learned"`
+	}
+	SignSeen struct {
+		Text string `json:"text"`
+	}
+	PlanStatus struct {
 		ID        string   `json:"id"`
 		Status    string   `json:"status"`
 		Attendees []string `json:"attendees,omitempty"`
@@ -291,6 +305,9 @@ func (s *State) Apply(e Event) error {
 		if _, ok := s.Disclosed[p.Fact]; !ok {
 			s.Disclosed[p.Fact] = p.Char
 		}
+		if s.Scene != nil {
+			s.Scene.Learned = append(s.Scene.Learned, p.Char+":"+p.Fact)
+		}
 		c := s.Chars[p.Char]
 		if !contains(c.Learned, p.Fact) {
 			c.Learned = append(c.Learned, p.Fact)
@@ -352,6 +369,18 @@ func (s *State) Apply(e Event) error {
 	case "Detained":
 		s.Scene = nil
 		s.Interro = &Interrogation{Active: true}
+		s.Detentions++
+	case "SignSeen":
+		var p SignSeen
+		dec(&p)
+		s.Signs = append(s.Signs, Cable{Day: e.Day, Text: p.Text})
+		s.SignsSeen++
+	case "SceneSummary":
+		var p SceneSummary
+		dec(&p)
+		if pl := s.Plan(p.PlanID); pl != nil {
+			pl.Talked, pl.Learned = p.Talked, p.Learned
+		}
 	case "InterroLine":
 		var p InterroLine
 		dec(&p)

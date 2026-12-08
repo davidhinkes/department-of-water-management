@@ -220,7 +220,8 @@ func (t *Tx) Answer(ctx context.Context, text string) error {
 	switch {
 	case free:
 		outcome = "released"
-	case t.S.Suspicion >= 60 && cred <= 2:
+	case t.S.Detentions >= 2 && t.S.Suspicion >= 60 && cred <= 2:
+		// Finland doesn't expel a diplomat after one conversation; a second bad one is different.
 		outcome = "expelled"
 	default:
 		outcome = "watched"

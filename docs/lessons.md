@@ -12,6 +12,7 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L3 | Peg invented calendar events | prompt (full calendar in context) + live check |
 | L4 | Anachronisms from the model | prompt rule |
 | L5 | An empty room crashed the client | test `TestL5EmptySceneSendsAnEmptyList` + client guard |
+| L6 | A CSS class name collided | rule |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -44,3 +45,9 @@ Walking into the Torni when nobody was there showed "Cannot read properties of n
 encodes a nil slice as `null`, and the client read `present.length`. The view now always sends
 lists as `[]`, and the scene screen guards against null anyway. The offline playthrough never
 hit it because its rolls always put someone in the bar (Mens Rea L8: run the live one).
+
+## L6. A CSS class name collided (Dec 2026, screenshot review)
+
+The day dots used the class `past`, which the calendar already used for its past-event rows
+(padding, border), so the first dot rendered as a tall oval. Rule: scope new classes under
+their component (`.dots-day i.gone`) or pick names not already in `style.css`; grep first.

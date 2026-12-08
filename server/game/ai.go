@@ -274,7 +274,7 @@ func assistantRequest(t *Tx) Request {
 
 The attaché (your boss) chats with you to arrange things. You do logistics only: you set up events of any kind (official receptions, lectures, jazz nights, sauna evenings, card games, anything, including discreet or illegal ones run quietly through your staff), and one-on-one meetings with people the attaché knows by name. You don't brief on targets or say who anyone really is. You're dry, competent, a little funny, and you call the cover job "the Department".
 
-When the attaché clearly asks you to arrange something and the time is settled, propose it in "plan" and say briefly what you've set up and roughly what it costs, ending by asking them to confirm. If the time, day or details are unclear, ask one short question and leave out plan. Never propose a plan for a time that has passed.
+Only one proposal can wait for confirmation at a time: a new plan replaces the previous unconfirmed one. When the attaché clearly asks you to arrange something and the time is settled, propose it in "plan" and say briefly what you've set up and roughly what it costs, ending by asking them to confirm. If the time, day or details are unclear, ask one short question and leave out plan. Never propose a plan for a time that has passed.
 
 Plan fields:
 - kind: "event" (you host; people may come) or "meeting" (one-on-one or a few named people).
@@ -317,6 +317,12 @@ Plan fields:
 		u.WriteString("- none\n")
 	}
 	u.WriteString("\nThese lists are the whole calendar. Never invent other events, meetings or appointments.\n")
+	if len(t.S.Signs) > 0 {
+		u.WriteString("\nODD THINGS YOU'VE BOTH NOTICED LATELY (you may mention them, worried in your dry way):\n")
+		for _, sg := range t.S.Signs {
+			fmt.Fprintf(&u, "- %s\n", sg.Text)
+		}
+	}
 	u.WriteString("\nPEOPLE THE ATTACHÉ CAN INVITE (id: how you know them). Never mention ids in your reply:\n")
 	ids := t.charIDs()
 	sort.Strings(ids)

@@ -48,3 +48,20 @@ leaves out.
   as chips under the reply, not toasts. Unsent text survives errors and screen changes.
 - Tabs: Town (Scene while you're out), Peg, Calendar (grouped by day), Files (met, then HQ
   files not yet met), HQ (review date, requirements, cables).
+
+## Second UX pass (Dec 2026)
+
+- **Warning signs.** As the Security Police's interest passes thresholds (content `signs`),
+  the player sees a sign once: a car outside, a phone call, a searched desk, an open tail. Signs
+  show in the morning briefing, on the Town screen, and Peg knows about them.
+- **Morning briefing.** Each morning with something to report opens a sheet: today's bookings
+  and invitations, new cables, new signs. Once per game day.
+- **Relationship cue.** Files show a one-word mood for people you've met (guarded, polite,
+  friendly, trusts you, confides in you, devoted; wary of you; working for you).
+- **Event summaries.** Leaving an event or meeting records who you talked to and what you
+  learned; past events on the calendar show it.
+- **Office.** The office is where you spend a quiet slot: paperwork, and sometimes a visitor
+  (Laine, Harmon, Aaltonen have office visits in their routines). At night you go home to bed.
+- **Peg replaces proposals.** A new proposal withdraws the unconfirmed one.
+- **Debrief.** The end screen lists what HQ wanted and you never found, and who knew it.
+- **Interrogations.** A first detention never ends in expulsion; expulsion needs a second one.

@@ -11,10 +11,11 @@ type Plan = {
   id: string; kind: string; title: string; day: number; slot: number; venue: string; invitees?: string[];
   size: string; discreet: boolean; illicit: boolean; tags?: string[]; cost: number; status: string;
   host?: string; assessment?: string; when: string; now: boolean; attendee_names?: string[];
+  talked_names?: string[]; learned_texts?: string[];
 };
 type Person = {
   id: string; label: string; look: Look; name?: string; descriptor: string; role?: string; file?: string[];
-  learned?: string[]; notes?: string[]; asset: boolean; met: boolean; lines: Line[];
+  learned?: string[]; notes?: string[]; asset: boolean; met: boolean; lines: Line[]; mood?: string;
 };
 type View = {
   name: string; day: number; slot: number; when: string; date: string; week: number; weeks: number;
@@ -23,8 +24,9 @@ type View = {
   assistant: Line[]; plans: Plan[]; people: Person[]; cables: { when: string; text: string }[];
   requirements: { id: string; title: string; detail: string; got: number; of: number }[];
   interrogation?: { lines: Line[]; answers: number; active: boolean; outcome?: string };
-  over: boolean; end?: { reason: string; grade: string; score: number; lines: string[] };
+  over: boolean; end?: { reason: string; grade: string; score: number; lines: string[]; missed?: string[] };
   notices?: string[]; watched: boolean; start: string; review: string; days_left: number; questions: number;
+  briefing?: { day: number; date: string; today: string[]; cables: string[]; signs: string[] }; sign?: string;
 };
 
 const SLOTS = ["Morning", "Afternoon", "Evening", "Night"];
@@ -156,6 +158,7 @@ function render() {
   if (talkingTo && view.scene?.present?.some((p) => p.id === talkingTo)) return conversation(view);
   talkingTo = "";
 
+  maybeBriefing(view);
   app.append(topbar(view));
   const main = h("main", { class: "main" });
   app.append(main);
@@ -211,8 +214,27 @@ async function load() {
   }
 }
 
+// The morning briefing opens once per game day, when there's something to report.
+function maybeBriefing(v: View) {
+  const b = v.briefing;
+  const key = "dwm.brief." + gameId;
+  if (!b || localStorage.getItem(key) === String(b.day) || document.querySelector(".brief")) return;
+  if (!b.today.length && !b.cables.length && !b.signs.length) return;
+  localStorage.setItem(key, String(b.day));
+  const sec = (title: string, items: string[], cls = "") => items.length ? h("div", { class: "brief-sec " + cls }, h("h4", {}, title), ...items.map((t) => h("p", {}, t))) : null;
+  const sheet = h("div", { class: "brief" },
+    h("div", { class: "brief-card" },
+      h("div", { class: "kicker" }, "Morning briefing"),
+      h("div", { class: "card-title" }, b.date),
+      sec("Today", b.today),
+      sec("Cables", b.cables, "typed"),
+      sec("Something's off", b.signs, "warn"),
+      h("button", { class: "primary wide", onclick: () => sheet.remove() }, "Coffee, then work")));
+  document.body.append(sheet);
+}
+
 function topbar(v: View) {
-  const dots = h("span", { class: "dots-day", "aria-label": `${SLOTS[v.slot]}, part ${v.slot + 1} of 4` }, ...SLOTS.map((_, i) => h("i", { class: i < v.slot ? "past" : i === v.slot ? "now" : "" })));
+  const dots = h("span", { class: "dots-day", "aria-label": `${SLOTS[v.slot]}, part ${v.slot + 1} of 4` }, ...SLOTS.map((_, i) => h("i", { class: i < v.slot ? "gone" : i === v.slot ? "now" : "" })));
   return h("header", { class: "topbar" },
     h("div", { class: "when" }, h("div", { class: "date" }, v.date), h("div", { class: "slot slot" + v.slot }, dots, SLOTS[v.slot], h("span", { class: "week" }, ` · week ${v.week} of ${v.weeks}`))),
     h("div", { class: "purse" }, h("div", {}, "$" + v.budget.toLocaleString()), h("div", { class: "staff" }, `${v.staff} staff`)),
@@ -259,8 +281,9 @@ function town(v: View, m: HTMLElement) {
       svg(placeArt(p.id, v.slot)), h("span", { class: "pname" }, p.name, h("small", {}, p.open ? p.hours : "Closed now"))));
   }
   m.append(grid);
-  m.append(h("button", { class: "ghost wide", onclick: () => { if (!booked || confirm(`You have "${booked.title}" right now. Skip it?`)) act({ action: "wait" }); } }, `Stay in and do paperwork until ${nextSlot(v)}`));
-  if (v.watched) m.append(h("p", { class: "hint" }, "A gray Saab has been parked across the street for days."));
+  if (v.slot === 3) m.append(h("button", { class: "ghost wide", onclick: () => { if (!booked || confirm(`You have "${booked.title}" right now. Skip it?`)) act({ action: "wait" }); } }, "Go home to bed · on to tomorrow morning"));
+  else m.append(h("p", { class: "hint" }, "Want a quiet one? Your office counts: paperwork, and sometimes a visitor."));
+  if (v.sign) m.append(h("p", { class: "sign" }, v.sign));
 }
 
 function scene(v: View, m: HTMLElement) {
@@ -359,6 +382,8 @@ function planCard(p: Plan) {
     p.assessment ? h("div", { class: "assess" + (/front|KGB/.test(p.assessment) ? " warn" : "") }, p.assessment) : null,
     p.kind !== "invitation" ? h("div", { class: "chips" }, ...tags.map((t) => h("span", { class: "chip" }, t)), h("span", { class: "chip cost" }, "$" + p.cost)) : null,
     p.attendee_names?.length ? h("div", { class: "card-body small" }, "Came: " + p.attendee_names.join(", ")) : null,
+    p.talked_names?.length ? h("div", { class: "card-body small" }, "You talked to: " + p.talked_names.join(", ")) : null,
+    ...(p.learned_texts || []).map((t) => h("div", { class: "learned-line" }, t)),
     p.status === "proposed" ? h("div", { class: "row" }, h("button", { class: "primary", onclick: () => act({ action: "confirm", plan: p.id }) }, "Confirm"), h("button", { class: "ghost", onclick: () => act({ action: "cancel", plan: p.id }) }, "Scrap it")) : null,
     p.status === "confirmed" && !p.now ? h("button", { class: "ghost small", onclick: () => confirm("Cancel? You get half the money back.") && act({ action: "cancel", plan: p.id }) }, "Cancel") : null,
   );
@@ -382,7 +407,10 @@ function calendar(v: View, m: HTMLElement) {
   const past = v.plans.filter((p) => ["done", "missed", "lapsed"].includes(p.status) && p.kind !== "invitation" || p.status === "done").sort((a, b) => b.day - a.day || b.slot - a.slot);
   if (past.length) {
     m.append(h("h3", { class: "section small" }, "Past"));
-    for (const p of past) m.append(h("div", { class: "past" }, h("span", {}, p.title), h("span", { class: "muted" }, `${p.when} · ${{ done: "attended", missed: "missed", lapsed: "never confirmed" }[p.status] || p.status}`)));
+    for (const p of past) {
+      if (p.status === "done") m.append(planCard(p));
+      else m.append(h("div", { class: "past" }, h("span", {}, p.title), h("span", { class: "muted" }, `${p.when} · ${{ missed: "missed", lapsed: "never confirmed" }[p.status] || p.status}`)));
+    }
   }
 }
 
@@ -394,7 +422,7 @@ function files(v: View, m: HTMLElement) {
   m.append(h("h2", { class: "section" }, "Files"));
   const item = (x: Person) => h("button", { class: "fileitem", onclick: () => { openFile = x.id; render(); } },
     svg(portrait(x.look, 52, x.label)),
-    h("div", {}, h("div", { class: "fname" }, x.label), h("div", { class: "frole" }, x.role || (x.name ? x.descriptor : "Identity unknown")), x.asset ? h("span", { class: "tag asset" }, "asset") : null));
+    h("div", {}, h("div", { class: "fname" }, x.label), h("div", { class: "frole" }, x.role || (x.name ? x.descriptor : "Identity unknown")), x.mood ? h("span", { class: "tag mood " + x.mood.replace(/ /g, "-") }, x.mood) : null));
   const met = v.people.filter((x) => x.met), hqOnly = v.people.filter((x) => !x.met);
   if (met.length) m.append(h("h3", { class: "dayhead" }, "People you've met"), h("div", { class: "filelist" }, ...met.map(item)));
   else m.append(h("p", { class: "hint" }, "You haven't met anyone yet. Your files fill in as you do."));
@@ -406,7 +434,7 @@ function fileView(p: Person, m: HTMLElement) {
   m.append(
     h("button", { class: "back-link", onclick: () => { openFile = ""; render(); } }, "← All files"),
     h("div", { class: "dossier" },
-      h("div", { class: "dossier-head" }, svg(portrait(p.look, 96, p.label)), h("div", {}, h("div", { class: "fname big" }, p.name || "Name unknown"), h("div", { class: "frole" }, p.role || p.descriptor), p.asset ? h("span", { class: "tag asset" }, "your asset") : null)),
+      h("div", { class: "dossier-head" }, svg(portrait(p.look, 96, p.label)), h("div", {}, h("div", { class: "fname big" }, p.name || "Name unknown"), h("div", { class: "frole" }, p.role || p.descriptor), p.mood ? h("span", { class: "tag mood " + p.mood.replace(/ /g, "-") }, p.mood) : null)),
       p.file?.length ? h("div", { class: "fsec" }, h("h4", {}, "HQ file"), ...p.file.map((f) => h("p", { class: "typed" }, f))) : null,
       p.learned?.length ? h("div", { class: "fsec" }, h("h4", {}, "What you've learned"), ...p.learned.map((f) => h("p", { class: "typed" }, f))) : null,
       h("div", { class: "fsec" }, h("h4", {}, "Your notes"), ...(p.notes || []).map((n) => h("p", { class: "note" }, n)), noteBox, h("button", { class: "ghost small", onclick: () => noteBox.value.trim() && act({ action: "note", char: p.id, text: noteBox.value }) }, "Add note")),
@@ -454,6 +482,7 @@ function ending(v: View) {
     h("p", { class: "lede" }, v.cables[0]?.text || ""),
     h("div", { class: "score" }, `Score ${e.score}`),
     h("ul", { class: "scorelines" }, ...e.lines.map((l) => h("li", {}, l))),
+    e.missed?.length ? h("div", { class: "debrief" }, h("h3", { class: "dayhead" }, "What you missed"), ...e.missed.map((m) => h("p", {}, m))) : null,
     h("button", { class: "primary", onclick: () => { localStorage.removeItem("dwm.game"); gameId = ""; view = null; render(); } }, "A new posting"),
     svg(skyline()),
   ));
