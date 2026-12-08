@@ -1,0 +1,1230 @@
+{
+  "start_date": "1977-01-03",
+  "weeks": 12,
+  "budget": 6000,
+  "staff": 1,
+  "assistant": {
+    "name": "Peg Halloran",
+    "bio": "Station support officer under cover as the attaché's secretary. Brisk, dry, from Worcester, Massachusetts. Handles logistics only: bookings, invitations, venues, money, the motor pool. Never goes out with you, never briefs you on targets."
+  },
+  "places": [
+    {
+      "id": "office",
+      "name": "Your office, US Embassy",
+      "fixed": true,
+      "desc": "A cramped office at the embassy on Itäinen Puistotie. A water stain on the ceiling is shaped like Lake Ladoga. A bucket catches the drip."
+    },
+    {
+      "id": "torni",
+      "name": "Hotel Torni bar",
+      "fixed": true,
+      "desc": "The bar near the top of Hotel Torni. Smoke, brass, a view over the dark city. Diplomats, businessmen and people pretending to be both."
+    },
+    {
+      "id": "ekberg",
+      "name": "Café Ekberg",
+      "fixed": true,
+      "desc": "The old café on Bulevardi. Pastries, coffee, newspapers on wooden poles, and civil servants on their breaks."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "R1",
+      "title": "Confirm the identity of the KGB resident in Helsinki.",
+      "detail": "HQ believes the KGB's chief in Helsinki works under trade cover. Confirm who it is.",
+      "facts": {
+        "F_resident": 40
+      }
+    },
+    {
+      "id": "R2",
+      "title": "Report on the Soviet-built reactor at Loviisa.",
+      "detail": "Loviisa 1 has just started commercial operation. Is the Soviet-supplied plant sound, and what are the Soviet technicians there really doing?",
+      "facts": {
+        "F_loviisa_welds": 20,
+        "F_loviisa_soviet_staff": 25
+      }
+    },
+    {
+      "id": "R3",
+      "title": "Find out how Moscow is reading Finnish Foreign Ministry traffic.",
+      "detail": "The Soviets seem to know Helsinki's positions before Finnish diplomats state them. Find the channel.",
+      "facts": {
+        "F_ministry_leak": 20,
+        "F_leak_name": 30
+      }
+    }
+  ],
+  "opportunities": [
+    {
+      "id": "O1",
+      "title": "A Soviet cipher clerk in debt",
+      "facts": {
+        "F_cipher_schedule": 45
+      }
+    },
+    {
+      "id": "O2",
+      "title": "A KGB illegal living as a Finn",
+      "facts": {
+        "F_lehto_odd": 10,
+        "F_lehto_illegal": 40
+      }
+    }
+  ],
+  "characters": [
+    {
+      "id": "laine",
+      "name": "Juhani Laine",
+      "descriptor": "the earnest engineer with the slide rule",
+      "known": true,
+      "role": "Senior engineer, National Board of Waters (Vesihallitus)",
+      "file": [
+        "Senior engineer at the National Board of Waters. Your official counterpart. (confirmed)",
+        "Politically unaffiliated as far as we know. (unconfirmed)"
+      ],
+      "personality": "Earnest, precise, delighted to finally have an American water expert to talk to. Asks detailed technical questions about American stormwater, sewage treatment and lake eutrophication. Slightly suspicious when answers are vague. Drinks only coffee.",
+      "lever": "ego",
+      "tags": [
+        "water",
+        "official",
+        "lecture"
+      ],
+      "informant": false,
+      "routine": [
+        {
+          "place": "ekberg",
+          "slots": [
+            0
+          ],
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "p": 0.55
+        },
+        {
+          "place": "office",
+          "slots": [
+            1
+          ],
+          "days": [
+            1,
+            3
+          ],
+          "p": 0.2
+        }
+      ],
+      "ties": [
+        "kivi",
+        "aaltonen"
+      ],
+      "facts": [
+        {
+          "id": "F_laine_loviisa_cooling",
+          "text": "Loviisa's cooling water discharge is warming the bay more than the Soviets promised; the Board of Waters is quietly unhappy.",
+          "min_trust": 2
+        }
+      ],
+      "secrets": [],
+      "water_expert": true,
+      "look": {
+        "gender": "m",
+        "age": "middle",
+        "skin": "#f1d3bd",
+        "hair": "side",
+        "hairColor": "#8a6a45",
+        "beard": "",
+        "glasses": "round",
+        "hat": "",
+        "coat": "suit",
+        "coatColor": "#5b6b5a",
+        "accent": "#c9a227",
+        "extra": "pencil",
+        "mood": "eager"
+      }
+    },
+    {
+      "id": "volkov",
+      "name": "Arkady Volkov",
+      "descriptor": "the heavyset Russian with the gold watch",
+      "known": true,
+      "role": "Counselor, Soviet Trade Representation",
+      "file": [
+        "Counselor at the Soviet Trade Representation since 1975. (confirmed)",
+        "Believed to be KGB. Rank and position unknown. (unconfirmed)",
+        "Fond of whisky and American jazz. (plausible)"
+      ],
+      "personality": "Jovial, generous, a fine storyteller, never off duty. Probes everyone he meets. Treats the American water attaché as an amusing curiosity and a possible target.",
+      "lever": "none",
+      "tags": [
+        "jazz",
+        "diplomatic",
+        "official",
+        "trade"
+      ],
+      "informant": false,
+      "kgb": true,
+      "routine": [
+        {
+          "place": "torni",
+          "slots": [
+            2
+          ],
+          "days": [
+            1,
+            3,
+            4
+          ],
+          "p": 0.5
+        }
+      ],
+      "ties": [
+        "kuznetsov",
+        "sobolev",
+        "lehto"
+      ],
+      "facts": [],
+      "secrets": [
+        {
+          "topic": "his real job",
+          "claim": "He is a simple trade counselor who sells tractors and buys paper."
+        }
+      ],
+      "look": {
+        "gender": "m",
+        "age": "older",
+        "skin": "#eccab0",
+        "hair": "slick",
+        "hairColor": "#3b3b3b",
+        "beard": "",
+        "glasses": "",
+        "hat": "ushanka",
+        "coat": "suit",
+        "coatColor": "#3a3f4a",
+        "accent": "#d4af37",
+        "extra": "",
+        "mood": "jovial",
+        "build": "heavy"
+      }
+    },
+    {
+      "id": "kuznetsov",
+      "name": "Dmitri Kuznetsov",
+      "descriptor": "the sharp young Soviet diplomat",
+      "known": true,
+      "role": "Second Secretary, Soviet Embassy",
+      "file": [
+        "Second Secretary, political section, Soviet Embassy. Arrived 1976. (confirmed)",
+        "Ambitious. Reportedly passed over for promotion. (plausible)",
+        "Rumored to dislike the trade people. (unconfirmed)"
+      ],
+      "personality": "Clever, ironic, bored by Helsinki, resentful that the 'trade people' outrank him in everything that matters. Enjoys sparring with Americans. Loves English detective novels.",
+      "lever": "ego",
+      "tags": [
+        "diplomatic",
+        "jazz",
+        "lecture",
+        "official"
+      ],
+      "informant": false,
+      "routine": [
+        {
+          "place": "torni",
+          "slots": [
+            2,
+            3
+          ],
+          "days": [
+            4,
+            5
+          ],
+          "p": 0.4
+        },
+        {
+          "place": "ekberg",
+          "slots": [
+            1
+          ],
+          "days": [
+            5,
+            6
+          ],
+          "p": 0.3
+        }
+      ],
+      "ties": [
+        "volkov",
+        "nordstrom",
+        "virta"
+      ],
+      "facts": [
+        {
+          "id": "F_kuz_promotion",
+          "text": "Kuznetsov was passed over for promotion in favor of a man from the trade side.",
+          "min_trust": 2
+        },
+        {
+          "id": "F_resident",
+          "text": "Arkady Volkov, counselor at the Trade Representation, is the KGB resident in Helsinki; embassy staff answer to him, not the ambassador.",
+          "min_trust": 4
+        }
+      ],
+      "secrets": [
+        {
+          "topic": "his feelings about Volkov",
+          "claim": "He has the greatest respect for all his Soviet colleagues."
+        }
+      ],
+      "look": {
+        "gender": "m",
+        "age": "young",
+        "skin": "#f0d5c0",
+        "hair": "short",
+        "hairColor": "#5a4030",
+        "beard": "",
+        "glasses": "rect",
+        "hat": "",
+        "coat": "suit",
+        "coatColor": "#2f3442",
+        "accent": "#8b1e1e",
+        "extra": "",
+        "mood": "wry"
+      }
+    },
+    {
+      "id": "sobolev",
+      "name": "Viktor Sobolev",
+      "descriptor": "the nervous young Russian with the cigarettes",
+      "known": false,
+      "role": "Cipher clerk, Soviet Embassy",
+      "file": [],
+      "personality": "Nervous, lonely, chain-smoking, in his twenties. Owes money to the wrong people from card games. Desperate for a friend and for cash. Claims to be a driver at the embassy.",
+      "lever": "money",
+      "tags": [
+        "poker",
+        "illicit"
+      ],
+      "informant": false,
+      "routine": [
+        {
+          "place": "torni",
+          "slots": [
+            3
+          ],
+          "days": [
+            4,
+            5
+          ],
+          "p": 0.25
+        }
+      ],
+      "ties": [
+        "volkov"
+      ],
+      "facts": [
+        {
+          "id": "F_sobolev_debts",
+          "text": "Sobolev owes about 3,000 markkaa from card games and is frightened it will reach the embassy security officer.",
+          "min_trust": 2
+        },
+        {
+          "id": "F_resident",
+          "text": "Everyone in the cipher room knows Volkov is the resident; his traffic goes out under a separate code.",
+          "min_trust": 3,
+          "asset_only": true
+        },
+        {
+          "id": "F_cipher_schedule",
+          "text": "The Soviet embassy's cipher machine settings change on a fixed weekly schedule, and Sobolev can say which days and how keys are delivered.",
+          "min_trust": 4,
+          "asset_only": true
+        },
+        {
+          "id": "F_lehto_illegal",
+          "text": "'Kari Lehto' the photographer is a Soviet illegal; Sobolev has encrypted traffic addressed to him under a cover name.",
+          "min_trust": 4,
+          "asset_only": true
+        }
+      ],
+      "secrets": [
+        {
+          "topic": "his job",
+          "claim": "He is a driver at the Soviet embassy."
+        }
+      ],
+      "only_at_events": [
+        "poker",
+        "illicit"
+      ],
+      "look": {
+        "gender": "m",
+        "age": "young",
+        "skin": "#ead2bf",
+        "hair": "messy",
+        "hairColor": "#a0826d",
+        "beard": "stubble",
+        "glasses": "",
+        "hat": "",
+        "coat": "jacket",
+        "coatColor": "#55524a",
+        "accent": "#9a9a9a",
+        "extra": "cigarette",
+        "mood": "nervous"
+      }
+    },
+    {
+      "id": "aaltonen",
+      "name": "Liisa Aaltonen",
+      "descriptor": "the journalist with the notebook",
+      "known": true,
+      "role": "Foreign affairs reporter, Helsingin Sanomat",
+      "file": [
+        "Reporter on the foreign desk at Helsingin Sanomat. (confirmed)",
+        "Knows most of the diplomatic corps socially. (confirmed)",
+        "Political sympathies unknown."
+      ],
+      "personality": "Witty, curious, a gossip with a reporter's instinct for a story. Will trade information but always wants something back. Finds the idea of an American water attaché suspicious and funny.",
+      "lever": "friendship",
+      "tags": [
+        "jazz",
+        "diplomatic",
+        "lecture",
+        "sauna",
+        "official"
+      ],
+      "informant": false,
+      "routine": [
+        {
+          "place": "ekberg",
+          "slots": [
+            1
+          ],
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "p": 0.35
+        },
+        {
+          "place": "torni",
+          "slots": [
+            2
+          ],
+          "days": [
+            3,
+            4,
+            5
+          ],
+          "p": 0.35
+        }
+      ],
+      "ties": [
+        "virta",
+        "nordstrom",
+        "lehto",
+        "laine",
+        "halme"
+      ],
+      "facts": [
+        {
+          "id": "F_lehto_odd",
+          "text": "Kari Lehto claims to be from Viipuri, but his Finnish has odd turns and nobody from Viipuri remembers his family.",
+          "min_trust": 3
+        },
+        {
+          "id": "F_kivi_money",
+          "text": "Marjatta Kivi at the Foreign Ministry has been living beyond her salary lately: new coat, taxis everywhere.",
+          "min_trust": 2
+        }
+      ],
+      "secrets": [],
+      "look": {
+        "gender": "f",
+        "age": "young",
+        "skin": "#f4dccb",
+        "hair": "bob",
+        "hairColor": "#d9b26f",
+        "beard": "",
+        "glasses": "",
+        "hat": "beret",
+        "coat": "turtleneck",
+        "coatColor": "#7a2e2e",
+        "accent": "#e8e0cf",
+        "extra": "notebook",
+        "mood": "amused"
+      }
+    },
+    {
+      "id": "kivi",
+      "name": "Marjatta Kivi",
+      "descriptor": "the woman in the green coat",
+      "known": false,
+      "role": "Secretary, Political Department, Finnish Foreign Ministry",
+      "file": [],
+      "personality": "Proper, tired, overworked, resentful of her boss Counsellor Heikki Sarvas, who takes credit and treats her like furniture. Has money trouble since her divorce. Warms slowly; responds to kindness and respect.",
+      "lever": "money",
+      "tags": [
+        "jazz",
+        "lecture",
+        "official"
+      ],
+      "informant": false,
+      "routine": [
+        {
+          "place": "ekberg",
+          "slots": [
+            1
+          ],
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "p": 0.45
+        }
+      ],
+      "ties": [
+        "laine",
+        "aaltonen"
+      ],
+      "facts": [
+        {
+          "id": "F_kivi_boss",
+          "text": "Kivi's boss, Counsellor Heikki Sarvas, takes long lunches she isn't allowed to schedule.",
+          "min_trust": 2
+        },
+        {
+          "id": "F_ministry_leak",
+          "text": "Copies of the political department's cables go to a private safe that only Counsellor Sarvas uses.",
+          "min_trust": 3
+        },
+        {
+          "id": "F_leak_name",
+          "text": "Counsellor Heikki Sarvas meets Arkady Volkov privately, and brings ministry cables to those lunches.",
+          "min_trust": 4,
+          "asset_only": true
+        }
+      ],
+      "secrets": [
+        {
+          "topic": "her money trouble",
+          "claim": "Everything is fine; the coat was a gift from her sister."
+        }
+      ],
+      "look": {
+        "gender": "f",
+        "age": "middle",
+        "skin": "#f0d6c4",
+        "hair": "bun",
+        "hairColor": "#6b4a35",
+        "beard": "",
+        "glasses": "",
+        "hat": "",
+        "coat": "coat",
+        "coatColor": "#2f6b4a",
+        "accent": "#c4b48a",
+        "extra": "",
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "rautio",
+      "name": "Pekka Rautio",
+      "descriptor": "the bearded engineer drinking alone",
+      "known": false,
+      "role": "Mechanical engineer, Loviisa nuclear plant (Imatran Voima)",
+      "file": [],
+      "personality": "Gruff, honest, frustrated, drinks too much on weekends in Helsinki. Proud of Finnish engineering, contemptuous of Soviet shortcuts. Loves fishing and saunas. Becomes talkative after a few drinks with someone who listens.",
+      "lever": "ideology",
+      "tags": [
+        "sauna",
+        "water",
+        "fishing"
+      ],
+      "informant": false,
+      "routine": [
+        {
+          "place": "torni",
+          "slots": [
+            2,
+            3
+          ],
+          "days": [
+            5,
+            6
+          ],
+          "p": 0.45
+        }
+      ],
+      "ties": [
+        "laine"
+      ],
+      "facts": [
+        {
+          "id": "F_loviisa_welds",
+          "text": "Several Soviet-made welds on Loviisa's primary circuit failed inspection and were quietly redone; the Soviets refused Finnish inspectors at their factory.",
+          "min_trust": 2
+        },
+        {
+          "id": "F_loviisa_soviet_staff",
+          "text": "Some of the Soviet 'technicians' at Loviisa never touch equipment; they photograph the Westinghouse containment systems and ask about Western suppliers.",
+          "min_trust": 3
+        }
+      ],
+      "secrets": [],
+      "look": {
+        "gender": "m",
+        "age": "middle",
+        "skin": "#e9c3a5",
+        "hair": "short",
+        "hairColor": "#7a5a3a",
+        "beard": "full",
+        "glasses": "",
+        "hat": "",
+        "coat": "sweater",
+        "coatColor": "#8a6b4a",
+        "accent": "#efe6d0",
+        "extra": "beer",
+        "mood": "gruff",
+        "build": "heavy"
+      }
+    },
+    {
+      "id": "halme",
+      "name": "Tapio Halme",
+      "descriptor": "the man in the gray overcoat",
+      "known": false,
+      "role": "Inspector, Suojelupoliisi (Finnish Security Police)",
+      "file": [],
+      "personality": "Quiet, polite, patient, unremarkable. Claims to sell office machines for a Swedish firm. Listens far more than he talks. Professionally interested in anyone foreign who asks too many questions.",
+      "lever": "none",
+      "tags": [
+        "official",
+        "diplomatic",
+        "illicit",
+        "poker",
+        "jazz"
+      ],
+      "informant": true,
+      "supo": true,
+      "routine": [
+        {
+          "place": "torni",
+          "slots": [
+            2
+          ],
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "p": 0.3
+        },
+        {
+          "place": "ekberg",
+          "slots": [
+            0,
+            1
+          ],
+          "days": [
+            0,
+            2,
+            4
+          ],
+          "p": 0.25
+        }
+      ],
+      "ties": [
+        "salo",
+        "aaltonen"
+      ],
+      "facts": [],
+      "secrets": [
+        {
+          "topic": "his job",
+          "claim": "He sells office machines for a Swedish firm."
+        }
+      ],
+      "look": {
+        "gender": "m",
+        "age": "middle",
+        "skin": "#eed4c0",
+        "hair": "short",
+        "hairColor": "#6a6a6a",
+        "beard": "",
+        "glasses": "",
+        "hat": "fedora",
+        "coat": "overcoat",
+        "coatColor": "#6b6e72",
+        "accent": "#3a3c40",
+        "extra": "",
+        "mood": "blank"
+      }
+    },
+    {
+      "id": "nordstrom",
+      "name": "Elsa Nordström",
+      "descriptor": "the elegant Swedish diplomat",
+      "known": true,
+      "role": "Second Secretary, Swedish Embassy",
+      "file": [
+        "Second Secretary, Swedish Embassy. (confirmed)",
+        "Close to several Soviet diplomats socially. (plausible)"
+      ],
+      "personality": "Charming, amused, discreet in public and indiscreet over the third glass of wine. Collects gossip like stamps. Neutral and proud of it.",
+      "lever": "friendship",
+      "tags": [
+        "diplomatic",
+        "jazz",
+        "official",
+        "sauna"
+      ],
+      "informant": false,
+      "routine": [
+        {
+          "place": "torni",
+          "slots": [
+            2
+          ],
+          "days": [
+            2,
+            4
+          ],
+          "p": 0.4
+        }
+      ],
+      "ties": [
+        "kuznetsov",
+        "virta",
+        "aaltonen"
+      ],
+      "facts": [
+        {
+          "id": "F_nordstrom_kuz",
+          "text": "Kuznetsov privately mocks Volkov as 'the tractor salesman who gives the ambassador orders'.",
+          "min_trust": 2
+        }
+      ],
+      "secrets": [],
+      "look": {
+        "gender": "f",
+        "age": "middle",
+        "skin": "#f6e0d2",
+        "hair": "long",
+        "hairColor": "#e6cf8f",
+        "beard": "",
+        "glasses": "",
+        "hat": "",
+        "coat": "dress",
+        "coatColor": "#1f3f66",
+        "accent": "#e8e8f0",
+        "extra": "pearls",
+        "mood": "amused"
+      }
+    },
+    {
+      "id": "lehto",
+      "name": "Kari Lehto",
+      "descriptor": "the photographer with the Leica",
+      "known": false,
+      "role": "Freelance photographer",
+      "file": [],
+      "personality": "Friendly, forgettable, always photographing harbors and rail yards 'for a book'. Asks Americans about their work with polite interest. Says he was born in Viipuri.",
+      "lever": "none",
+      "tags": [
+        "jazz",
+        "lecture",
+        "water",
+        "official"
+      ],
+      "informant": false,
+      "kgb": true,
+      "routine": [
+        {
+          "place": "ekberg",
+          "slots": [
+            0,
+            1
+          ],
+          "days": [
+            1,
+            3,
+            5
+          ],
+          "p": 0.3
+        },
+        {
+          "place": "torni",
+          "slots": [
+            2
+          ],
+          "days": [
+            5
+          ],
+          "p": 0.25
+        }
+      ],
+      "ties": [
+        "aaltonen",
+        "volkov"
+      ],
+      "facts": [],
+      "secrets": [
+        {
+          "topic": "where he is from",
+          "claim": "Born in Viipuri in 1940, evacuated as a child, Finnish through and through."
+        }
+      ],
+      "look": {
+        "gender": "m",
+        "age": "middle",
+        "skin": "#efd3bd",
+        "hair": "side",
+        "hairColor": "#8c7a5c",
+        "beard": "",
+        "glasses": "",
+        "hat": "flatcap",
+        "coat": "jacket",
+        "coatColor": "#6a5a42",
+        "accent": "#222",
+        "extra": "camera",
+        "mood": "friendly"
+      }
+    },
+    {
+      "id": "salo",
+      "name": "Raimo Salo",
+      "descriptor": "the Torni bartender",
+      "known": false,
+      "role": "Bartender, Hotel Torni",
+      "file": [],
+      "personality": "Dry, watchful, never forgets a drink order. Knows every regular. Passes on what he overhears to a friend at the Security Police for small favors.",
+      "lever": "money",
+      "tags": [],
+      "informant": true,
+      "routine": [
+        {
+          "place": "torni",
+          "slots": [
+            2,
+            3
+          ],
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "p": 0.9
+        }
+      ],
+      "ties": [
+        "halme"
+      ],
+      "facts": [
+        {
+          "id": "F_salo_regulars",
+          "text": "A nervous young Russian plays cards in a back room on Friday nights and usually loses.",
+          "min_trust": 2
+        }
+      ],
+      "secrets": [
+        {
+          "topic": "his friend at the Security Police",
+          "claim": "He just pours drinks and minds his own business."
+        }
+      ],
+      "look": {
+        "gender": "m",
+        "age": "older",
+        "skin": "#ecccb3",
+        "hair": "bald",
+        "hairColor": "#bbbbbb",
+        "beard": "mustache",
+        "glasses": "",
+        "hat": "",
+        "coat": "waistcoat",
+        "coatColor": "#2a2a2a",
+        "accent": "#f2efe6",
+        "extra": "bowtie",
+        "mood": "wry"
+      }
+    },
+    {
+      "id": "virta",
+      "name": "Helena Virta",
+      "descriptor": "the society hostess in furs",
+      "known": true,
+      "role": "Socialite; widow of a shipping magnate",
+      "file": [
+        "Widow of shipowner Aarne Virta. Hosts the best parties in Helsinki. (confirmed)",
+        "Guests include Soviet, Swedish and Finnish officials. (confirmed)"
+      ],
+      "personality": "Grand, bored, generous, loves introductions and novelty. Thinks an American water attaché is the most delightfully absurd thing in Helsinki. Will bring interesting people to any event she enjoys.",
+      "lever": "ego",
+      "tags": [
+        "jazz",
+        "diplomatic",
+        "sauna",
+        "official",
+        "poker"
+      ],
+      "informant": false,
+      "routine": [
+        {
+          "place": "torni",
+          "slots": [
+            2
+          ],
+          "days": [
+            4,
+            5
+          ],
+          "p": 0.3
+        }
+      ],
+      "ties": [
+        "kuznetsov",
+        "nordstrom",
+        "aaltonen",
+        "volkov"
+      ],
+      "facts": [
+        {
+          "id": "F_virta_sarvas",
+          "text": "Counsellor Heikki Sarvas of the Foreign Ministry once left her party early in Volkov's car.",
+          "min_trust": 2
+        }
+      ],
+      "secrets": [],
+      "look": {
+        "gender": "f",
+        "age": "older",
+        "skin": "#f6dfd0",
+        "hair": "updo",
+        "hairColor": "#d8d0c8",
+        "beard": "",
+        "glasses": "",
+        "hat": "",
+        "coat": "fur",
+        "coatColor": "#c9b8a0",
+        "accent": "#7a1f3d",
+        "extra": "pearls",
+        "mood": "grand"
+      }
+    },
+    {
+      "id": "harmon",
+      "name": "Bill Harmon",
+      "descriptor": "the loud American in the plaid jacket",
+      "known": false,
+      "role": "Sales representative, Honeywell",
+      "file": [],
+      "personality": "Loud, friendly, homesick Midwesterner selling control systems. Talks about the Packers, his kids, and how nobody here understands a good steak. Harmless, but tells everyone everything.",
+      "lever": "friendship",
+      "tags": [
+        "jazz",
+        "official",
+        "poker",
+        "trade"
+      ],
+      "informant": false,
+      "routine": [
+        {
+          "place": "torni",
+          "slots": [
+            2
+          ],
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "p": 0.4
+        }
+      ],
+      "ties": [
+        "salo",
+        "virta"
+      ],
+      "facts": [],
+      "secrets": [],
+      "look": {
+        "gender": "m",
+        "age": "middle",
+        "skin": "#f1cdb0",
+        "hair": "short",
+        "hairColor": "#c08850",
+        "beard": "",
+        "glasses": "",
+        "hat": "",
+        "coat": "plaid",
+        "coatColor": "#9a3a2a",
+        "accent": "#e9d28a",
+        "extra": "",
+        "mood": "jovial",
+        "build": "heavy"
+      }
+    },
+    {
+      "id": "koski",
+      "name": "Anneli Koski",
+      "descriptor": "the cheerful waitress",
+      "known": false,
+      "role": "Waitress, Café Ekberg",
+      "file": [],
+      "personality": "Cheerful, chatty, studying English at night. Knows the regulars' orders and their moods.",
+      "lever": "friendship",
+      "tags": [
+        "jazz",
+        "lecture"
+      ],
+      "informant": false,
+      "routine": [
+        {
+          "place": "ekberg",
+          "slots": [
+            0,
+            1
+          ],
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "p": 0.85
+        }
+      ],
+      "ties": [
+        "kivi",
+        "laine",
+        "halme"
+      ],
+      "facts": [
+        {
+          "id": "F_koski_kivi",
+          "text": "The woman in the green coat is Marjatta Kivi from the Foreign Ministry; she's been crying at her table some afternoons.",
+          "min_trust": 1
+        }
+      ],
+      "secrets": [],
+      "look": {
+        "gender": "f",
+        "age": "young",
+        "skin": "#f8e2d4",
+        "hair": "braid",
+        "hairColor": "#e2c07a",
+        "beard": "",
+        "glasses": "",
+        "hat": "",
+        "coat": "apron",
+        "coatColor": "#3d5f8a",
+        "accent": "#ffffff",
+        "extra": "",
+        "mood": "cheerful"
+      }
+    }
+  ],
+  "circuit": [
+    {
+      "id": "c1",
+      "title": "Swedish Embassy new-year reception",
+      "host": "Embassy of Sweden",
+      "day": 4,
+      "slot": 2,
+      "venue": "The Swedish residence in Kaivopuisto: candles, glögg, a string quartet and half the diplomatic corps.",
+      "tags": [
+        "diplomatic",
+        "official",
+        "jazz"
+      ],
+      "front": false,
+      "assessment": "No indication of Soviet sponsorship.",
+      "regulars": {
+        "nordstrom": 0.9,
+        "kuznetsov": 0.6,
+        "virta": 0.6,
+        "aaltonen": 0.5,
+        "volkov": 0.4,
+        "halme": 0.3
+      }
+    },
+    {
+      "id": "c2",
+      "title": "Film evening: 'The Cranes Are Flying'",
+      "host": "Society for Baltic Cultural Friendship",
+      "day": 9,
+      "slot": 2,
+      "venue": "A rented hall in Hakaniemi with folding chairs, a crackling projector and tea from a samovar.",
+      "tags": [
+        "film",
+        "diplomatic",
+        "lecture"
+      ],
+      "front": true,
+      "assessment": "HQ assesses this society is a KGB front (moderate confidence). Expect Soviet officers to note who attends.",
+      "regulars": {
+        "volkov": 0.8,
+        "lehto": 0.7,
+        "kuznetsov": 0.5,
+        "aaltonen": 0.4,
+        "halme": 0.4
+      }
+    },
+    {
+      "id": "c3",
+      "title": "Helena Virta's winter ball",
+      "host": "Helena Virta",
+      "day": 19,
+      "slot": 3,
+      "venue": "The Virta mansion in Eira: chandeliers, a dance band, champagne, and a sauna in the cellar for the brave.",
+      "tags": [
+        "jazz",
+        "diplomatic",
+        "sauna"
+      ],
+      "front": false,
+      "assessment": "Private society party. No indication of Soviet sponsorship.",
+      "regulars": {
+        "virta": 1.0,
+        "nordstrom": 0.8,
+        "kuznetsov": 0.7,
+        "volkov": 0.6,
+        "aaltonen": 0.7,
+        "harmon": 0.5,
+        "sobolev": 0.2
+      }
+    },
+    {
+      "id": "c4",
+      "title": "Lecture: 'A Sea of Peace: the Baltic After Helsinki'",
+      "host": "Baltic Peace Committee",
+      "day": 30,
+      "slot": 1,
+      "venue": "A lecture room at the University of Helsinki, thick with pipe smoke and earnest students.",
+      "tags": [
+        "lecture",
+        "water",
+        "diplomatic"
+      ],
+      "front": true,
+      "assessment": "HQ assesses the Baltic Peace Committee is likely funded through Soviet channels (low confidence).",
+      "regulars": {
+        "lehto": 0.8,
+        "laine": 0.6,
+        "aaltonen": 0.5,
+        "kivi": 0.3,
+        "volkov": 0.3
+      }
+    },
+    {
+      "id": "c5",
+      "title": "Nordic Youth Peace Forum jazz concert",
+      "host": "Nordic Youth Peace Forum",
+      "day": 39,
+      "slot": 2,
+      "venue": "Kulttuuritalo, the House of Culture: a big curved brick hall and a Leningrad jazz band on a cultural tour.",
+      "tags": [
+        "jazz",
+        "diplomatic"
+      ],
+      "front": true,
+      "assessment": "HQ assesses this is a KGB-organized event (high confidence). Soviet security officers will be working the crowd.",
+      "regulars": {
+        "volkov": 0.9,
+        "lehto": 0.6,
+        "kuznetsov": 0.6,
+        "sobolev": 0.4,
+        "virta": 0.5,
+        "harmon": 0.5,
+        "halme": 0.5
+      }
+    },
+    {
+      "id": "c6",
+      "title": "Soviet Army Day reception",
+      "host": "Embassy of the USSR",
+      "day": 51,
+      "slot": 2,
+      "venue": "The Soviet embassy on Tehtaankatu: vodka, caviar, long toasts, and photographers by the door.",
+      "tags": [
+        "diplomatic",
+        "official"
+      ],
+      "front": false,
+      "assessment": "An official Soviet embassy function. Openly Soviet; the KGB will be there in force.",
+      "regulars": {
+        "volkov": 1.0,
+        "kuznetsov": 0.9,
+        "sobolev": 0.5,
+        "nordstrom": 0.6,
+        "virta": 0.5,
+        "halme": 0.4
+      },
+      "soviet": true
+    },
+    {
+      "id": "c7",
+      "title": "Kalevala Day reception",
+      "host": "Finnish Literature Society",
+      "day": 56,
+      "slot": 1,
+      "venue": "The Society's hall on Hallituskatu: readings from the Kalevala, coffee and pulla.",
+      "tags": [
+        "lecture",
+        "official"
+      ],
+      "front": false,
+      "assessment": "No indication of Soviet sponsorship.",
+      "regulars": {
+        "laine": 0.5,
+        "aaltonen": 0.6,
+        "kivi": 0.5,
+        "virta": 0.4
+      }
+    },
+    {
+      "id": "c8",
+      "title": "Exhibition: Soviet machinery for Finnish industry",
+      "host": "Soviet Trade Representation",
+      "day": 67,
+      "slot": 1,
+      "venue": "The Helsinki Fair Center hall: tractors, turbines and a scale model of the Loviisa reactor.",
+      "tags": [
+        "trade",
+        "water",
+        "official"
+      ],
+      "front": false,
+      "assessment": "An official Soviet trade event. The Trade Representation is a known KGB cover.",
+      "regulars": {
+        "volkov": 0.9,
+        "rautio": 0.4,
+        "laine": 0.5,
+        "harmon": 0.6,
+        "lehto": 0.4
+      },
+      "soviet": true
+    }
+  ]
+}

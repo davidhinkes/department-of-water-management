@@ -1,0 +1,411 @@
+package game
+
+import (
+	"encoding/json"
+	"fmt"
+)
+
+// Event is one entry in a game's append-only log. Data holds the typed payload.
+type Event struct {
+	Seq  int             `json:"seq"`
+	Type string          `json:"type"`
+	Day  int             `json:"day"`
+	Slot int             `json:"slot"`
+	Data json.RawMessage `json:"data"`
+}
+
+type Line struct {
+	Speaker string `json:"speaker"` // "you", "them", "peg", or a name in interrogations
+	Text    string `json:"text"`
+	Day     int    `json:"day"`
+	Slot    int    `json:"slot"`
+}
+
+type Claim struct {
+	Topic string `json:"topic"`
+	Text  string `json:"text"`
+	True  bool   `json:"true"`
+}
+
+type CharState struct {
+	Trust       int      `json:"trust"`
+	Met         bool     `json:"met"`
+	KnownName   bool     `json:"known_name"`
+	Recruited   bool     `json:"recruited"`
+	Reported    bool     `json:"reported"`
+	Rumor       int      `json:"rumor"` // how much they've heard about the attaché's real work, 0..3
+	Lines       []Line   `json:"lines"`
+	Summary     string   `json:"summary"`
+	SummaryUpto int      `json:"summary_upto"`
+	Claims      []Claim  `json:"claims"`
+	Notes       []string `json:"notes"`
+	Learned     []string `json:"learned"`
+}
+
+type Plan struct {
+	ID         string   `json:"id"`
+	Kind       string   `json:"kind"` // event | meeting | invitation (someone else's event)
+	Title      string   `json:"title"`
+	Day        int      `json:"day"`
+	Slot       int      `json:"slot"`
+	Venue      string   `json:"venue"`
+	Invitees   []string `json:"invitees"`
+	Size       string   `json:"size"` // small | medium | large
+	Discreet   bool     `json:"discreet"`
+	Illicit    bool     `json:"illicit"`
+	Tags       []string `json:"tags"`
+	Cost       int      `json:"cost"`
+	Host       string   `json:"host,omitempty"`
+	Assessment string   `json:"assessment,omitempty"`
+	Status     string   `json:"status"` // proposed | confirmed | invited | cancelled | done | missed | declined
+	Attendees  []string `json:"attendees,omitempty"`
+}
+
+type Scene struct {
+	Kind    string         `json:"kind"` // place | event | meeting
+	Place   string         `json:"place"`
+	Name    string         `json:"name"`
+	Desc    string         `json:"desc"`
+	PlanID  string         `json:"plan_id,omitempty"`
+	Present []string       `json:"present"`
+	Watched bool           `json:"-"` // a KGB front or Soviet function: everything you say is noted
+	Gained  map[string]int `json:"-"` // trust gained per character this scene
+	Talked  map[string]bool
+}
+
+type Interrogation struct {
+	Lines   []Line `json:"lines"`
+	Answers int    `json:"answers"`
+	Active  bool   `json:"active"`
+	Outcome string `json:"outcome,omitempty"`
+}
+
+type Cable struct {
+	Day  int    `json:"day"`
+	Text string `json:"text"`
+}
+
+type State struct {
+	Seq       int
+	Seed      int64
+	Name      string
+	Day, Slot int
+	Budget    int
+	Staff     int
+	Suspicion int
+	Watched   bool
+	Chars     map[string]*CharState
+	Where     map[string]string // "char|day|slot" -> place id, "" = elsewhere
+	Scene     *Scene
+	Plans     []*Plan
+	Assistant []Line
+	Disclosed map[string]string // fact id -> who disclosed it
+	Reports   []string          // what the Security Police have heard, in their words
+	Cables    []Cable
+	Interro   *Interrogation
+	Over      bool
+	EndReason string
+	Score     int
+	Grade     string
+	Started   bool
+}
+
+func NewState(c *Content) *State {
+	s := &State{Chars: map[string]*CharState{}, Where: map[string]string{}, Disclosed: map[string]string{}}
+	for _, ch := range c.Characters {
+		s.Chars[ch.ID] = &CharState{KnownName: ch.Known}
+	}
+	return s
+}
+
+func whereKey(char string, day, slot int) string { return fmt.Sprintf("%s|%d|%d", char, day, slot) }
+
+func (s *State) Plan(id string) *Plan {
+	for _, p := range s.Plans {
+		if p.ID == id {
+			return p
+		}
+	}
+	return nil
+}
+
+// ---------- payloads ----------
+
+type (
+	GameStarted struct {
+		Seed   int64  `json:"seed"`
+		Name   string `json:"name"`
+		Budget int    `json:"budget"`
+		Staff  int    `json:"staff"`
+	}
+	ClockAdvanced     struct{ Day, Slot int }
+	WhereaboutsRolled struct {
+		Char  string `json:"char"`
+		Day   int    `json:"day"`
+		Slot  int    `json:"slot"`
+		Place string `json:"place"`
+	}
+	SceneEntered struct {
+		Kind    string   `json:"kind"`
+		Place   string   `json:"place"`
+		Name    string   `json:"name"`
+		Desc    string   `json:"desc"`
+		PlanID  string   `json:"plan_id,omitempty"`
+		Present []string `json:"present"`
+		Watched bool     `json:"watched,omitempty"`
+	}
+	LineSpoken struct {
+		Char    string `json:"char"`
+		Speaker string `json:"speaker"`
+		Text    string `json:"text"`
+	}
+	TrustChanged struct {
+		Char  string `json:"char"`
+		Delta int    `json:"delta"`
+	}
+	CharFlag struct {
+		Char string `json:"char"`
+	}
+	FactDisclosed struct {
+		Char string `json:"char"`
+		Fact string `json:"fact"`
+	}
+	ClaimMade struct {
+		Char string `json:"char"`
+		Claim
+	}
+	SuspicionChanged struct {
+		Delta  int    `json:"delta"`
+		Report string `json:"report,omitempty"` // what reached the Security Police
+	}
+	RumorHeard struct {
+		Char  string `json:"char"`
+		Level int    `json:"level"`
+	}
+	DiceRolled struct {
+		Purpose string  `json:"purpose"`
+		Odds    float64 `json:"odds"`
+		Roll    float64 `json:"roll"`
+		Success bool    `json:"success"`
+	}
+	SummaryWritten struct {
+		Char string `json:"char"`
+		Text string `json:"text"`
+		Upto int    `json:"upto"`
+	}
+	AssistantSaid struct {
+		Speaker string `json:"speaker"`
+		Text    string `json:"text"`
+	}
+	PlanProposed struct{ Plan Plan }
+	PlanStatus   struct {
+		ID        string   `json:"id"`
+		Status    string   `json:"status"`
+		Attendees []string `json:"attendees,omitempty"`
+	}
+	BudgetChanged struct {
+		Delta  int    `json:"delta"`
+		Reason string `json:"reason"`
+	}
+	NoteAdded struct {
+		Char string `json:"char"`
+		Text string `json:"text"`
+	}
+	CableReceived struct{ Text string }
+	InterroLine   struct{ Speaker, Text string }
+	InterroEnded  struct {
+		Outcome string `json:"outcome"`
+	}
+	GameEnded struct {
+		Reason string `json:"reason"`
+		Score  int    `json:"score"`
+		Grade  string `json:"grade"`
+	}
+)
+
+// Apply folds one event into the state. It must stay free of randomness and AI calls, so
+// replaying a log always rebuilds the same state.
+func (s *State) Apply(e Event) error {
+	s.Seq = e.Seq
+	var err error
+	dec := func(v any) { err = json.Unmarshal(e.Data, v) }
+	switch e.Type {
+	case "GameStarted":
+		var p GameStarted
+		dec(&p)
+		s.Seed, s.Name, s.Budget, s.Staff, s.Started = p.Seed, p.Name, p.Budget, p.Staff, true
+	case "ClockAdvanced":
+		var p ClockAdvanced
+		dec(&p)
+		s.Day, s.Slot = p.Day, p.Slot
+	case "WhereaboutsRolled":
+		var p WhereaboutsRolled
+		dec(&p)
+		s.Where[whereKey(p.Char, p.Day, p.Slot)] = p.Place
+	case "SceneEntered":
+		var p SceneEntered
+		dec(&p)
+		s.Scene = &Scene{Kind: p.Kind, Place: p.Place, Name: p.Name, Desc: p.Desc, PlanID: p.PlanID, Present: p.Present, Watched: p.Watched, Gained: map[string]int{}, Talked: map[string]bool{}}
+		for _, id := range p.Present {
+			if c := s.Chars[id]; c != nil {
+				c.Met = true
+			}
+		}
+	case "SceneLeft":
+		s.Scene = nil
+	case "LineSpoken":
+		var p LineSpoken
+		dec(&p)
+		if c := s.Chars[p.Char]; c != nil {
+			c.Lines = append(c.Lines, Line{Speaker: p.Speaker, Text: p.Text, Day: e.Day, Slot: e.Slot})
+			c.Met = true
+		}
+		if s.Scene != nil {
+			s.Scene.Talked[p.Char] = true
+		}
+	case "TrustChanged":
+		var p TrustChanged
+		dec(&p)
+		if c := s.Chars[p.Char]; c != nil {
+			c.Trust = clamp(c.Trust+p.Delta, 0, 5)
+			if s.Scene != nil && p.Delta > 0 {
+				s.Scene.Gained[p.Char] += p.Delta
+			}
+		}
+	case "NameLearned":
+		var p CharFlag
+		dec(&p)
+		s.Chars[p.Char].KnownName = true
+	case "Recruited":
+		var p CharFlag
+		dec(&p)
+		s.Chars[p.Char].Recruited = true
+	case "Reported":
+		var p CharFlag
+		dec(&p)
+		s.Chars[p.Char].Reported = true
+	case "FactDisclosed":
+		var p FactDisclosed
+		dec(&p)
+		if _, ok := s.Disclosed[p.Fact]; !ok {
+			s.Disclosed[p.Fact] = p.Char
+		}
+		c := s.Chars[p.Char]
+		if !contains(c.Learned, p.Fact) {
+			c.Learned = append(c.Learned, p.Fact)
+		}
+	case "ClaimMade":
+		var p ClaimMade
+		dec(&p)
+		s.Chars[p.Char].Claims = append(s.Chars[p.Char].Claims, p.Claim)
+	case "SuspicionChanged":
+		var p SuspicionChanged
+		dec(&p)
+		s.Suspicion = clamp(s.Suspicion+p.Delta, 0, 200)
+		if p.Report != "" {
+			s.Reports = append(s.Reports, p.Report)
+		}
+	case "RumorHeard":
+		var p RumorHeard
+		dec(&p)
+		if c := s.Chars[p.Char]; c != nil && p.Level > c.Rumor {
+			c.Rumor = p.Level
+		}
+	case "DiceRolled":
+		// recorded for audit and replay; no state change
+	case "SummaryWritten":
+		var p SummaryWritten
+		dec(&p)
+		c := s.Chars[p.Char]
+		c.Summary, c.SummaryUpto = p.Text, p.Upto
+	case "AssistantSaid":
+		var p AssistantSaid
+		dec(&p)
+		s.Assistant = append(s.Assistant, Line{Speaker: p.Speaker, Text: p.Text, Day: e.Day, Slot: e.Slot})
+	case "PlanProposed":
+		var p PlanProposed
+		dec(&p)
+		pl := p.Plan
+		s.Plans = append(s.Plans, &pl)
+	case "PlanStatus":
+		var p PlanStatus
+		dec(&p)
+		if pl := s.Plan(p.ID); pl != nil {
+			pl.Status = p.Status
+			if p.Attendees != nil {
+				pl.Attendees = p.Attendees
+			}
+		}
+	case "BudgetChanged":
+		var p BudgetChanged
+		dec(&p)
+		s.Budget += p.Delta
+	case "NoteAdded":
+		var p NoteAdded
+		dec(&p)
+		s.Chars[p.Char].Notes = append(s.Chars[p.Char].Notes, p.Text)
+	case "CableReceived":
+		var p CableReceived
+		dec(&p)
+		s.Cables = append(s.Cables, Cable{Day: e.Day, Text: p.Text})
+	case "Detained":
+		s.Scene = nil
+		s.Interro = &Interrogation{Active: true}
+	case "InterroLine":
+		var p InterroLine
+		dec(&p)
+		s.Interro.Lines = append(s.Interro.Lines, Line{Speaker: p.Speaker, Text: p.Text, Day: e.Day, Slot: e.Slot})
+		if p.Speaker == "you" {
+			s.Interro.Answers++
+		}
+	case "InterroEnded":
+		var p InterroEnded
+		dec(&p)
+		s.Interro.Active, s.Interro.Outcome = false, p.Outcome
+		if p.Outcome == "watched" {
+			s.Watched = true
+		}
+	case "InterroClosed":
+		s.Interro = nil
+	case "GameEnded":
+		var p GameEnded
+		dec(&p)
+		s.Over, s.EndReason, s.Score, s.Grade = true, p.Reason, p.Score, p.Grade
+	default:
+		return fmt.Errorf("unknown event type %q", e.Type)
+	}
+	if err != nil {
+		return fmt.Errorf("event %d %s: %w", e.Seq, e.Type, err)
+	}
+	return nil
+}
+
+// Replay rebuilds a state from a log.
+func Replay(c *Content, events []Event) (*State, error) {
+	s := NewState(c)
+	for _, e := range events {
+		if err := s.Apply(e); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
+}
+
+func clamp(v, lo, hi int) int {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+func contains(xs []string, x string) bool {
+	for _, y := range xs {
+		if y == x {
+			return true
+		}
+	}
+	return false
+}

@@ -1,0 +1,219 @@
+// Package game is the engine for Department of Water Management.
+//
+// The one rule: the engine owns the facts, the AI owns the words. Every change to a game
+// is an Event appended to that game's log. State is a projection rebuilt by replaying the
+// log. AI calls return structured proposals; the engine decides which become events.
+package game
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"time"
+)
+
+//go:embed content.json
+var contentJSON []byte
+
+type Place struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Fixed bool   `json:"fixed"`
+	Desc  string `json:"desc"`
+}
+
+type RoutineEntry struct {
+	Place string  `json:"place"`
+	Slots []int   `json:"slots"`
+	Days  []int   `json:"days"` // weekday: 0 = Monday
+	P     float64 `json:"p"`
+}
+
+type Fact struct {
+	ID        string `json:"id"`
+	Text      string `json:"text"`
+	MinTrust  int    `json:"min_trust"`
+	AssetOnly bool   `json:"asset_only"`
+}
+
+type Secret struct {
+	Topic string `json:"topic"`
+	Claim string `json:"claim"`
+}
+
+type Character struct {
+	ID           string         `json:"id"`
+	Name         string         `json:"name"`
+	Descriptor   string         `json:"descriptor"`
+	Known        bool           `json:"known"`
+	Role         string         `json:"role"`
+	File         []string       `json:"file"`
+	Personality  string         `json:"personality"`
+	Lever        string         `json:"lever"`
+	Tags         []string       `json:"tags"`
+	Informant    bool           `json:"informant"`
+	KGB          bool           `json:"kgb"`
+	Supo         bool           `json:"supo"`
+	Routine      []RoutineEntry `json:"routine"`
+	Ties         []string       `json:"ties"`
+	Facts        []Fact         `json:"facts"`
+	Secrets      []Secret       `json:"secrets"`
+	OnlyAtEvents []string       `json:"only_at_events"`
+	WaterExpert  bool           `json:"water_expert"`
+	Look         map[string]any `json:"look"` // how the client draws their portrait
+}
+
+// Circuit is an event someone else hosts: a reception, lecture or concert on the
+// diplomatic calendar. Some are fronts for the KGB; HQ's assessment is all the player sees.
+type Circuit struct {
+	ID         string             `json:"id"`
+	Title      string             `json:"title"`
+	Host       string             `json:"host"`
+	Day        int                `json:"day"`
+	Slot       int                `json:"slot"`
+	Venue      string             `json:"venue"`
+	Tags       []string           `json:"tags"`
+	Front      bool               `json:"front"`
+	Soviet     bool               `json:"soviet"`
+	Assessment string             `json:"assessment"`
+	Regulars   map[string]float64 `json:"regulars"`
+}
+
+type Requirement struct {
+	ID     string         `json:"id"`
+	Title  string         `json:"title"`
+	Detail string         `json:"detail"`
+	Facts  map[string]int `json:"facts"`
+}
+
+type Content struct {
+	StartDate string `json:"start_date"`
+	Weeks     int    `json:"weeks"`
+	Budget    int    `json:"budget"`
+	Staff     int    `json:"staff"`
+	Assistant struct {
+		Name string `json:"name"`
+		Bio  string `json:"bio"`
+	} `json:"assistant"`
+	Places        []Place       `json:"places"`
+	Requirements  []Requirement `json:"requirements"`
+	Opportunities []Requirement `json:"opportunities"`
+	Characters    []Character   `json:"characters"`
+	Circuit       []Circuit     `json:"circuit"`
+
+	start time.Time
+	chars map[string]*Character
+	place map[string]*Place
+}
+
+// LoadContent parses and validates the world. It panics on bad content: a broken world
+// should never reach a player.
+func LoadContent() *Content {
+	c, err := ParseContent(contentJSON)
+	if err != nil {
+		panic(err)
+	}
+	return c
+}
+
+func ParseContent(b []byte) (*Content, error) {
+	var c Content
+	if err := json.Unmarshal(b, &c); err != nil {
+		return nil, err
+	}
+	t, err := time.Parse("2006-01-02", c.StartDate)
+	if err != nil {
+		return nil, err
+	}
+	c.start = t
+	c.chars = map[string]*Character{}
+	c.place = map[string]*Place{}
+	for i := range c.Places {
+		c.place[c.Places[i].ID] = &c.Places[i]
+	}
+	facts := map[string]bool{}
+	for i := range c.Characters {
+		ch := &c.Characters[i]
+		if c.chars[ch.ID] != nil {
+			return nil, fmt.Errorf("duplicate character %s", ch.ID)
+		}
+		c.chars[ch.ID] = ch
+		for _, f := range ch.Facts {
+			facts[f.ID] = true
+		}
+		for _, r := range ch.Routine {
+			if c.place[r.Place] == nil {
+				return nil, fmt.Errorf("%s: routine names unknown place %s", ch.ID, r.Place)
+			}
+		}
+	}
+	for _, ch := range c.Characters {
+		for _, t := range ch.Ties {
+			if c.chars[t] == nil {
+				return nil, fmt.Errorf("%s: tie to unknown character %s", ch.ID, t)
+			}
+		}
+	}
+	for _, e := range c.Circuit {
+		for id := range e.Regulars {
+			if c.chars[id] == nil {
+				return nil, fmt.Errorf("%s: regular %s is unknown", e.ID, id)
+			}
+		}
+		if e.Day < 0 || e.Day >= c.Weeks*7 || e.Slot < 0 || e.Slot > 3 {
+			return nil, fmt.Errorf("%s: outside the tour", e.ID)
+		}
+	}
+	for _, rs := range [][]Requirement{c.Requirements, c.Opportunities} {
+		for _, r := range rs {
+			for f := range r.Facts {
+				if !facts[f] {
+					return nil, fmt.Errorf("%s: fact %s is held by nobody", r.ID, f)
+				}
+			}
+		}
+	}
+	return &c, nil
+}
+
+func (c *Content) Char(id string) *Character { return c.chars[id] }
+
+func (c *Content) CircuitEvent(id string) *Circuit {
+	for i := range c.Circuit {
+		if c.Circuit[i].ID == id {
+			return &c.Circuit[i]
+		}
+	}
+	return nil
+}
+func (c *Content) Place(id string) *Place { return c.place[id] }
+func (c *Content) Days() int              { return c.Weeks * 7 }
+
+// Date is the calendar date of a game day.
+func (c *Content) Date(day int) time.Time { return c.start.AddDate(0, 0, day) }
+
+// FactValue is what a fact is worth toward HQ's requirements and hidden opportunities.
+func (c *Content) FactValue(id string) (int, string) {
+	for _, rs := range [][]Requirement{c.Requirements, c.Opportunities} {
+		for _, r := range rs {
+			if v, ok := r.Facts[id]; ok {
+				return v, r.ID
+			}
+		}
+	}
+	return 0, ""
+}
+
+// FactText finds a fact's wording (the first holder's).
+func (c *Content) FactText(id string) string {
+	for _, ch := range c.Characters {
+		for _, f := range ch.Facts {
+			if f.ID == id {
+				return f.Text
+			}
+		}
+	}
+	return ""
+}
+
+var SlotNames = []string{"morning", "afternoon", "evening", "night"}

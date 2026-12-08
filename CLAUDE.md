@@ -1,0 +1,65 @@
+# Department of Water Management
+
+Spy RPG, Helsinki 1977. Phone-first web client (TypeScript, Vite, plain DOM) plus a Go server
+that owns every game. Deployed on Railway at https://dwm.up.railway.app with Postgres.
+
+- **Game design:** Notion, "Department of Water Management — Game Dynamics" (Projects → Tech
+  Projects), with a "Tech Design" sub-page. Implementation notes: `docs/design.md`.
+- **Lessons:** `docs/lessons.md`. When something breaks, add a lesson, a test named after it if
+  it can be tested, then fix it. Mens Rea's lessons (github.com/davidhinkes/mens-rea) apply too.
+
+## The one rule
+
+**The engine owns the facts; the AI owns the words.** Every AI call returns structured JSON
+through a forced tool call. The engine validates it and turns only what it allows into events.
+A character can reveal only facts it holds and has been trusted enough to share
+(`authorizedFacts`); invented intelligence never scores.
+
+## State
+
+- Each game is an append-only event log (`events` table in Postgres, keyed by game id and
+  sequence). Nothing is updated or deleted.
+- `game.State` is a projection rebuilt by replaying the log (`Replay`). `State.Apply` must stay
+  free of randomness and AI calls.
+- Commands run in a `Tx` on a private copy of the state; if anything fails, nothing is saved.
+  The server appends the new events with an expected sequence number (conflict = reload).
+- Three layers of knowledge: the truth (engine only), what each character knows and has
+  claimed, and what the player knows (`BuildView`). The client only ever gets the View.
+- Whereabouts are rolled lazily when the player arrives somewhere, then frozen.
+- Characters' internal ids are surnames; the client sees opaque per-game handles (`Handle`) so
+  a stranger's id never gives away who they are. Test: `TestViewHidesTheTruth`.
+
+## Layout
+
+```
+server/game/content.json  the world: cast, places, HQ requirements, hidden opportunities,
+                          other organizations' events (some KGB fronts), portrait looks
+server/game/              engine: state.go (events, Apply), engine.go (time, places, plans),
+                          talk.go (conversations, pitches, interrogation), ai.go (prompts),
+                          view.go (what the player sees), mock.go (offline replies)
+server/                   HTTP API, Claude client, Postgres and memory stores
+src/                      client: main.ts (screens), portrait.ts (SVG cartoon portraits),
+                          art.ts (Helsinki skyline and place vignettes), snow.ts, style.css
+scripts/playthrough.py    every screen at phone size -> shots/
+```
+
+## Commands
+
+- `npm run build`, `npm run dev` (proxies /api to :8080)
+- `cd server && go test ./...` (`PG_TEST_URL=...` also tests the Postgres store)
+- `python3 scripts/playthrough.py http://localhost:8080/` and look at `shots/`
+- Run shell tests with `set -o pipefail` (Mens Rea L28).
+
+## Models
+
+Every call is `claude-haiku-5-5` with thinking disabled and a forced tool (`server/claude.go`).
+Calls per action: one for a line of dialogue (two for a pitch), one per message to Peg, one
+per interrogation answer, and an occasional memory summary when leaving a scene.
+
+## Conventions
+
+- Model text reaches the page only through `textContent` (the `h()` helper). `html` is only
+  for our own SVG.
+- Visual style: Helsinki winter. Night blue, snow, amber window light, copper-green domes,
+  Josefin Sans display, Source Serif body, Special Elite for cables and files.
+- Numbers in the engine (odds, costs, suspicion) are first drafts for tuning.

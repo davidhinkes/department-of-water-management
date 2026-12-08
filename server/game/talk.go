@@ -1,0 +1,272 @@
+package game
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// Talk says something to a character in the current scene.
+func (t *Tx) Talk(ctx context.Context, id, text string) error {
+	if err := t.live(); err != nil {
+		return err
+	}
+	sc := t.S.Scene
+	if sc == nil || !hasStr(sc.Present, id) {
+		return rule("They aren't here.")
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return rule("Say something.")
+	}
+	if len(text) > 1200 {
+		text = text[:1200]
+	}
+	t.emit("LineSpoken", LineSpoken{Char: id, Speaker: "you", Text: text})
+
+	out, err := t.AI.Call(ctx, npcRequest(t, id, ""))
+	if err != nil {
+		return err
+	}
+	var r npcReply
+	if err := json.Unmarshal(out, &r); err != nil {
+		return fmt.Errorf("npc reply: %w", err)
+	}
+	ch, cs := t.C.Char(id), t.S.Chars[id]
+
+	// A recruitment pitch: the engine decides, then the character reacts to the outcome.
+	if r.Pitch != nil && r.Pitch.Made && !cs.Recruited {
+		return t.pitch(ctx, id, r.Pitch.Lever)
+	}
+	t.applyReply(id, r)
+	_ = ch
+	return nil
+}
+
+// applyReply turns a character's structured reply into events. Anything the engine didn't
+// authorize (facts they don't hold or haven't earned, oversized trust swings) is dropped.
+func (t *Tx) applyReply(id string, r npcReply) {
+	ch, cs := t.C.Char(id), t.S.Chars[id]
+	reply := strings.TrimSpace(r.Reply)
+	if reply == "" {
+		reply = "..."
+	}
+	t.emit("LineSpoken", LineSpoken{Char: id, Speaker: "them", Text: reply})
+	if r.ToldName && !cs.KnownName {
+		t.emit("NameLearned", CharFlag{Char: id})
+		t.notice = append(t.notice, fmt.Sprintf("You now know them as %s.", ch.Name))
+	}
+	allowed := map[string]bool{}
+	for _, f := range authorizedFacts(t, id) {
+		allowed[f.ID] = true
+	}
+	for _, f := range r.Facts {
+		if allowed[f] && !hasStr(cs.Learned, f) {
+			t.emit("FactDisclosed", FactDisclosed{Char: id, Fact: f})
+			if v, req := t.C.FactValue(f); v > 0 {
+				t.notice = append(t.notice, fmt.Sprintf("Reportable intelligence (%s).", req))
+			} else {
+				t.notice = append(t.notice, "Noted in their file.")
+			}
+		}
+	}
+	for _, c := range r.Claims {
+		if strings.TrimSpace(c.Text) != "" && len(cs.Claims) < 40 {
+			t.emit("ClaimMade", ClaimMade{Char: id, Claim: Claim{Topic: c.Topic, Text: c.Text, True: c.True}})
+		}
+	}
+	// Trust moves at most one step either way per line, and rises at most one step per scene.
+	d := clamp(r.Trust, -1, 1)
+	if d > 0 && t.S.Scene != nil && t.S.Scene.Gained[id] >= 1 {
+		d = 0
+	}
+	if d != 0 {
+		t.emit("TrustChanged", TrustChanged{Char: id, Delta: d})
+	}
+	t.expose(id, clamp(r.Exposure, 0, 3))
+	if s := clamp(r.CoverSlip, 0, 2); s > 0 {
+		t.emit("SuspicionChanged", SuspicionChanged{Delta: 3 * s, Report: fmt.Sprintf("The American 'water attaché' seemed to know nothing about water when %s asked him.", ch.Name)})
+		if s == 2 {
+			t.notice = append(t.notice, "Your cover story felt thin just then.")
+		}
+	}
+}
+
+// expose handles the attaché saying too much. Informants pass it to the Security Police at
+// once; anyone else may spread it by word of mouth.
+func (t *Tx) expose(id string, level int) {
+	if level == 0 {
+		return
+	}
+	ch, cs := t.C.Char(id), t.S.Chars[id]
+	if ch.Informant {
+		t.emit("SuspicionChanged", SuspicionChanged{Delta: 8 * level, Report: fmt.Sprintf("%s reports the American water attaché said things a water engineer has no business saying.", ch.Name)})
+	}
+	// At a KGB front or a Soviet function, the KGB notes everything, and feeds the useful
+	// parts to the Finns to make trouble for an American.
+	if t.S.Scene != nil && t.S.Scene.Watched {
+		t.emit("SuspicionChanged", SuspicionChanged{Delta: 5 * level, Report: fmt.Sprintf("Soviet contacts let it be known that at %s the American water attaché was asking about matters far from water.", t.S.Scene.Name)})
+	}
+	if level > cs.Rumor && !cs.Recruited {
+		t.emit("RumorHeard", RumorHeard{Char: id, Level: level})
+	}
+}
+
+// pitch resolves a recruitment attempt.
+func (t *Tx) pitch(ctx context.Context, id, lever string) error {
+	ch, cs := t.C.Char(id), t.S.Chars[id]
+	odds := []float64{0.02, 0.06, 0.15, 0.35, 0.6, 0.8}[cs.Trust]
+	lever = strings.ToLower(lever)
+	if lever != "" && lever == ch.Lever {
+		odds += 0.2
+	}
+	if ch.KGB || ch.Supo || ch.Lever == "none" {
+		odds = 0
+	}
+	ok := t.roll("pitch "+id, odds)
+	outcome := "REFUSE. They are alarmed or offended and turn the attaché down; they may well report this."
+	if ok {
+		outcome = "ACCEPT. They agree, nervously or eagerly as fits them, to help the attaché secretly from now on."
+	}
+	out, err := t.AI.Call(ctx, npcRequest(t, id, outcome))
+	if err != nil {
+		return err
+	}
+	var r npcReply
+	if err := json.Unmarshal(out, &r); err != nil {
+		return fmt.Errorf("npc reply: %w", err)
+	}
+	r.Pitch = nil
+	if ok {
+		t.emit("Recruited", CharFlag{Char: id})
+		t.notice = append(t.notice, fmt.Sprintf("%s is now your asset.", displayName(t, id)))
+		r.Exposure = 0
+		if r.Trust < 0 {
+			r.Trust = 0
+		}
+	} else {
+		r.Trust = -1
+		if r.Exposure < 3 {
+			r.Exposure = 3
+		}
+		t.notice = append(t.notice, "The pitch failed.")
+	}
+	t.applyReply(id, r)
+	if !ok {
+		t.emit("Reported", CharFlag{Char: id})
+		if !ch.Informant {
+			t.emit("SuspicionChanged", SuspicionChanged{Delta: 15, Report: fmt.Sprintf("%s says the American water attaché tried to recruit them.", ch.Name)})
+		}
+		if ch.KGB {
+			t.emit("SuspicionChanged", SuspicionChanged{Delta: 10, Report: "A Soviet official complains, through channels, that the American water attaché is a spy."})
+		}
+	}
+	return nil
+}
+
+// summarize folds older lines of a conversation into a short memory, so context stays small.
+func (t *Tx) summarize(ctx context.Context, id string) {
+	cs := t.S.Chars[id]
+	if len(cs.Lines)-cs.SummaryUpto < 16 {
+		return
+	}
+	upto := len(cs.Lines) - 6
+	out, err := t.AI.Call(ctx, summaryRequest(t, id, upto))
+	if err != nil {
+		return // a missing summary only costs context; never block leaving a scene
+	}
+	var r struct {
+		Summary string `json:"summary"`
+	}
+	if json.Unmarshal(out, &r) == nil && strings.TrimSpace(r.Summary) != "" {
+		t.emit("SummaryWritten", SummaryWritten{Char: id, Text: strings.TrimSpace(r.Summary), Upto: upto})
+	}
+}
+
+// ---------- detention and interrogation ----------
+
+func (t *Tx) detain() {
+	t.emit("Detained", struct{}{})
+	t.emit("InterroLine", InterroLine{Speaker: "narrator", Text: "Two men in raincoats are waiting by your car. They are polite and firm. Twenty minutes later you are in a bare room on Ratakatu, headquarters of the Security Police. A man comes in, sits down, and folds his hands."})
+	t.emit("InterroLine", InterroLine{Speaker: "Inspector", Text: "Thank you for coming. This is only a conversation. Tell me, what exactly does the Department of Water Management do in Helsinki?"})
+}
+
+const interroQuestions = 4
+
+// Answer replies to the Security Police.
+func (t *Tx) Answer(ctx context.Context, text string) error {
+	if t.S.Interro == nil || !t.S.Interro.Active {
+		return rule("Nobody is asking you anything.")
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return rule("Silence won't help.")
+	}
+	if len(text) > 1200 {
+		text = text[:1200]
+	}
+	t.emit("InterroLine", InterroLine{Speaker: "you", Text: text})
+	final := t.S.Interro.Answers >= interroQuestions
+	out, err := t.AI.Call(ctx, interroRequest(t, final))
+	if err != nil {
+		return err
+	}
+	var r interroReply
+	if err := json.Unmarshal(out, &r); err != nil {
+		return fmt.Errorf("interrogation reply: %w", err)
+	}
+	if !final {
+		t.emit("InterroLine", InterroLine{Speaker: "Inspector", Text: strings.TrimSpace(r.Reply)})
+		return nil
+	}
+	cred := clamp(r.Credibility, 1, 5)
+	// How it ends depends on how well you held up and how much they already have.
+	odds := 0.25 + 0.15*float64(cred) - float64(t.S.Suspicion)/200
+	free := t.roll("interrogation", odds)
+	outcome := "released"
+	switch {
+	case free:
+		outcome = "released"
+	case t.S.Suspicion >= 60 && cred <= 2:
+		outcome = "expelled"
+	default:
+		outcome = "watched"
+	}
+	closing := strings.TrimSpace(r.Reply)
+	t.emit("InterroLine", InterroLine{Speaker: "Inspector", Text: closing})
+	t.emit("InterroEnded", InterroEnded{Outcome: outcome})
+	switch outcome {
+	case "released":
+		t.emit("SuspicionChanged", SuspicionChanged{Delta: -20})
+		t.emit("InterroLine", InterroLine{Speaker: "narrator", Text: "They drive you back with apologies for the misunderstanding."})
+	case "watched":
+		t.emit("SuspicionChanged", SuspicionChanged{Delta: -8})
+		t.emit("InterroLine", InterroLine{Speaker: "narrator", Text: "They let you go. On the way home, the same gray Saab stays three cars behind you."})
+	case "expelled":
+		t.emit("InterroLine", InterroLine{Speaker: "narrator", Text: "Two days later the Foreign Ministry declares you persona non grata. Your diplomatic passport spares you a cell. Your assets have no such protection."})
+		score, _ := Score(t.C, t.S)
+		t.emit("CableReceived", CableReceived{Text: "YOU HAVE BEEN DECLARED PERSONA NON GRATA. RETURN TO WASHINGTON IMMEDIATELY."})
+		t.emit("GameEnded", GameEnded{Reason: "expelled", Score: score, Grade: "expelled"})
+	}
+	return nil
+}
+
+// CloseInterrogation returns you to your desk once you've read how it ended.
+func (t *Tx) CloseInterrogation() error {
+	if t.S.Interro == nil || t.S.Interro.Active {
+		return rule("Not yet.")
+	}
+	t.emit("InterroClosed", struct{}{})
+	return nil
+}
+
+func displayName(t *Tx, id string) string { return DisplayName(t.C, t.S, id) }
+
+func DisplayName(c *Content, s *State, id string) string {
+	ch := c.Char(id)
+	if s.Chars[id].KnownName {
+		return ch.Name
+	}
+	return ch.Descriptor
+}

@@ -1,0 +1,614 @@
+package game
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"hash/fnv"
+	"math"
+	"sort"
+	"strings"
+)
+
+// ErrRule is a player request the rules refuse. Its message is shown to the player.
+type ErrRule struct{ Msg string }
+
+func (e ErrRule) Error() string { return e.Msg }
+
+func rule(format string, a ...any) error { return ErrRule{fmt.Sprintf(format, a...)} }
+
+// Tx is one command in progress. It works on a private copy of the state, so a command that
+// fails halfway (an AI error, a refused rule) leaves the game untouched.
+type Tx struct {
+	C      *Content
+	S      *State
+	AI     AI
+	Out    []Event
+	rolls  int
+	notice []string
+}
+
+func NewTx(c *Content, events []Event, ai AI) (*Tx, error) {
+	s, err := Replay(c, events)
+	if err != nil {
+		return nil, err
+	}
+	return &Tx{C: c, S: s, AI: ai}, nil
+}
+
+// Notices are short engine messages for the player about what just happened.
+func (t *Tx) Notices() []string { return t.notice }
+
+func (t *Tx) emit(typ string, payload any) {
+	b, err := json.Marshal(payload)
+	if err != nil {
+		panic(err)
+	}
+	e := Event{Seq: t.S.Seq + 1, Type: typ, Day: t.S.Day, Slot: t.S.Slot, Data: b}
+	if err := t.S.Apply(e); err != nil {
+		panic(err)
+	}
+	t.Out = append(t.Out, e)
+}
+
+// rand is a deterministic draw in [0,1) from the game seed, the log position and the purpose.
+func (t *Tx) rand(purpose string) float64 {
+	t.rolls++
+	h := fnv.New64a()
+	fmt.Fprintf(h, "%d|%d|%d|%s", t.S.Seed, t.S.Seq, t.rolls, purpose)
+	return float64(h.Sum64()>>11) / float64(1<<53)
+}
+
+// roll records a check and returns whether it succeeded.
+func (t *Tx) roll(purpose string, odds float64) bool {
+	odds = math.Max(0, math.Min(1, odds))
+	r := t.rand(purpose)
+	ok := r < odds
+	t.emit("DiceRolled", DiceRolled{Purpose: purpose, Odds: round2(odds), Roll: round2(r), Success: ok})
+	return ok
+}
+
+func round2(f float64) float64 { return math.Round(f*100) / 100 }
+
+func (t *Tx) live() error {
+	if !t.S.Started {
+		return rule("No game.")
+	}
+	if t.S.Over {
+		return rule("Your tour is over.")
+	}
+	if t.S.Interro != nil {
+		return rule("You're being questioned.")
+	}
+	return nil
+}
+
+// ---------- starting ----------
+
+func (t *Tx) Start(seed int64, name string) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "Attaché"
+	}
+	if len(name) > 40 {
+		name = name[:40]
+	}
+	t.emit("GameStarted", GameStarted{Seed: seed, Name: name, Budget: t.C.Budget, Staff: t.C.Staff})
+	t.emit("CableReceived", CableReceived{Text: "WELCOME TO HELSINKI. YOUR COVER: ATTACHE, U.S. DEPARTMENT OF WATER MANAGEMENT, STUDYING FINNISH WATER PRACTICE. STATION REQUIREMENTS FOLLOW. QUARTERLY REVIEW AT END OF MARCH. GOOD HUNTING."})
+	for _, e := range t.C.Circuit {
+		t.emit("PlanProposed", PlanProposed{Plan: Plan{ID: e.ID, Kind: "invitation", Title: e.Title, Day: e.Day, Slot: e.Slot, Venue: e.Venue, Tags: e.Tags, Host: e.Host, Assessment: e.Assessment, Status: "invited", Size: "large"}})
+	}
+	t.emit("AssistantSaid", AssistantSaid{Speaker: "peg", Text: "Morning. I'm Peg. I book things, invite people and keep the money straight. You go out and charm them. The ceiling's leaking again, by the way. Very on brand for the Department of Water Management. What do you want set up?"})
+}
+
+// ---------- time ----------
+
+// advance moves the clock one slot and runs the background ticks at the turn of each day.
+func (t *Tx) advance() {
+	day, slot := t.S.Day, t.S.Slot+1
+	if slot > 3 {
+		day, slot = day+1, 0
+	}
+	// Appointments in the slot we're leaving that nobody attended are missed.
+	for _, p := range t.S.Plans {
+		if p.Day == t.S.Day && p.Slot == t.S.Slot {
+			switch p.Status {
+			case "confirmed":
+				t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "missed"})
+			case "invited":
+				t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "declined"})
+			}
+		}
+	}
+	t.emit("ClockAdvanced", ClockAdvanced{Day: day, Slot: slot})
+	if slot == 0 {
+		t.dailyTick()
+	}
+}
+
+func (t *Tx) dailyTick() {
+	if t.S.Day >= t.C.Days() {
+		t.endTour()
+		return
+	}
+	// Word of mouth: what people have heard spreads along their ties.
+	ids := t.charIDs()
+	for _, id := range ids {
+		c := t.S.Chars[id]
+		if c.Rumor == 0 {
+			continue
+		}
+		for _, tie := range t.C.Char(id).Ties {
+			tc := t.S.Chars[tie]
+			if tc.Rumor >= c.Rumor {
+				continue
+			}
+			if t.roll("rumor "+id+">"+tie, 0.25*float64(c.Rumor)) {
+				t.emit("RumorHeard", RumorHeard{Char: tie, Level: c.Rumor})
+				if t.C.Char(tie).Informant {
+					t.emit("SuspicionChanged", SuspicionChanged{Delta: 6 * c.Rumor, Report: fmt.Sprintf("Talk around town, passed on by %s, that the American water attaché is not what he seems.", t.C.Char(tie).Name)})
+				}
+			}
+		}
+	}
+	// Attention fades if you lie low.
+	if t.S.Suspicion > 0 {
+		t.emit("SuspicionChanged", SuspicionChanged{Delta: -2})
+	}
+	// The Security Police may decide to have a word.
+	odds := float64(t.S.Suspicion-25) / 160
+	if odds > 0 && t.roll("detention", odds) {
+		t.detain()
+	}
+}
+
+func (t *Tx) charIDs() []string {
+	ids := make([]string, 0, len(t.C.Characters))
+	for _, c := range t.C.Characters {
+		ids = append(ids, c.ID)
+	}
+	return ids
+}
+
+// Wait spends the current slot at your desk.
+func (t *Tx) Wait() error {
+	if err := t.live(); err != nil {
+		return err
+	}
+	if t.S.Scene != nil {
+		return rule("Leave first.")
+	}
+	t.advance()
+	return nil
+}
+
+// ---------- whereabouts ----------
+
+// whereabouts settles where a character is in a slot. Once rolled, it never changes.
+func (t *Tx) whereabouts(id string, day, slot int) string {
+	k := whereKey(id, day, slot)
+	if p, ok := t.S.Where[k]; ok {
+		return p
+	}
+	ch := t.C.Char(id)
+	place := ""
+	wd := day % 7
+	r := t.rand("where " + id)
+	acc := 0.0
+	for _, e := range ch.Routine {
+		if !hasInt(e.Slots, slot) || !hasInt(e.Days, wd) {
+			continue
+		}
+		acc += e.P
+		if r < acc {
+			place = e.Place
+			break
+		}
+	}
+	t.emit("WhereaboutsRolled", WhereaboutsRolled{Char: id, Day: day, Slot: slot, Place: place})
+	return place
+}
+
+func hasInt(xs []int, x int) bool {
+	for _, y := range xs {
+		if y == x {
+			return true
+		}
+	}
+	return false
+}
+
+// GoTo takes you to one of the fixed places for the current slot.
+func (t *Tx) GoTo(placeID string) error {
+	if err := t.live(); err != nil {
+		return err
+	}
+	if t.S.Scene != nil {
+		return rule("Leave first.")
+	}
+	p := t.C.Place(placeID)
+	if p == nil || !p.Fixed {
+		return rule("No such place.")
+	}
+	var present []string
+	for _, id := range t.charIDs() {
+		if t.whereabouts(id, t.S.Day, t.S.Slot) == placeID {
+			present = append(present, id)
+		}
+	}
+	t.emit("SceneEntered", SceneEntered{Kind: "place", Place: placeID, Name: p.Name, Desc: p.Desc, Present: present})
+	return nil
+}
+
+// Attend goes to an event or meeting your assistant set up for this slot.
+func (t *Tx) Attend(planID string) error {
+	if err := t.live(); err != nil {
+		return err
+	}
+	if t.S.Scene != nil {
+		return rule("Leave first.")
+	}
+	p := t.S.Plan(planID)
+	if p == nil || (p.Status != "confirmed" && p.Status != "invited") {
+		return rule("Nothing like that is booked.")
+	}
+	if p.Day != t.S.Day || p.Slot != t.S.Slot {
+		return rule("That's booked for %s.", t.When(p.Day, p.Slot))
+	}
+	var present []string
+	k := "place"
+	if p.Kind == "meeting" {
+		k = "meeting"
+		for _, id := range p.Invitees {
+			c := t.S.Chars[id]
+			if c == nil {
+				continue
+			}
+			if _, settled := t.S.Where[whereKey(id, p.Day, p.Slot)]; !settled {
+				if t.roll("accept "+id, 0.45+0.12*float64(c.Trust)) {
+					t.emit("WhereaboutsRolled", WhereaboutsRolled{Char: id, Day: p.Day, Slot: p.Slot, Place: "plan:" + p.ID})
+				} else {
+					t.whereabouts(id, p.Day, p.Slot)
+				}
+			}
+			if t.S.Where[whereKey(id, p.Day, p.Slot)] == "plan:"+p.ID {
+				present = append(present, id)
+			}
+		}
+	} else {
+		k = "event"
+		for i := range t.C.Characters {
+			ch := &t.C.Characters[i]
+			if _, settled := t.S.Where[whereKey(ch.ID, p.Day, p.Slot)]; settled {
+				if t.S.Where[whereKey(ch.ID, p.Day, p.Slot)] == "plan:"+p.ID {
+					present = append(present, ch.ID)
+				}
+				continue
+			}
+			odds := t.attendOdds(ch, p)
+			if odds > 0 && t.roll("attend "+ch.ID, odds) {
+				t.emit("WhereaboutsRolled", WhereaboutsRolled{Char: ch.ID, Day: p.Day, Slot: p.Slot, Place: "plan:" + p.ID})
+				present = append(present, ch.ID)
+			}
+		}
+	}
+	t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "done", Attendees: present})
+	desc := p.Venue
+	if len(present) == 0 {
+		desc += " Nobody you know has come."
+	}
+	watched := false
+	if ce := t.C.CircuitEvent(p.ID); ce != nil {
+		watched = ce.Front || ce.Soviet
+	}
+	t.emit("SceneEntered", SceneEntered{Kind: k, Place: "plan:" + p.ID, Name: p.Title, Desc: desc, PlanID: p.ID, Present: present, Watched: watched})
+	return nil
+}
+
+// attendOdds is how likely a character is to turn up at an event you host.
+func (t *Tx) attendOdds(ch *Character, p *Plan) float64 {
+	c := t.S.Chars[ch.ID]
+	match := 0
+	for _, tag := range p.Tags {
+		if hasStr(ch.Tags, tag) {
+			match++
+		}
+	}
+	if p.Illicit && hasStr(ch.Tags, "illicit") {
+		match++
+	}
+	if len(ch.OnlyAtEvents) > 0 {
+		ok := false
+		for _, tag := range ch.OnlyAtEvents {
+			if hasStr(p.Tags, tag) || (tag == "illicit" && p.Illicit) {
+				ok = true
+			}
+		}
+		if !ok {
+			return 0
+		}
+	}
+	odds := 0.0
+	if ce := t.C.CircuitEvent(p.ID); ce != nil && p.Kind == "invitation" {
+		if r, ok := ce.Regulars[ch.ID]; ok {
+			return r
+		}
+		if len(ch.OnlyAtEvents) > 0 || match == 0 {
+			return 0
+		}
+		return 0.1 * float64(match)
+	}
+	if hasStr(p.Invitees, ch.ID) {
+		odds = 0.45 + 0.1*float64(c.Trust)
+	} else if match > 0 && (!p.Discreet || hasStr(ch.Tags, "illicit") || hasStr(ch.Tags, "poker")) {
+		odds = 0.15 + 0.15*float64(match)
+	}
+	if ch.Supo && (p.Illicit || p.Discreet) {
+		odds = math.Max(odds, 0.2+float64(t.S.Suspicion)/100)
+	}
+	switch p.Size {
+	case "small":
+		odds *= 0.7
+	case "large":
+		odds *= 1.3
+	}
+	// People who were told you're a spy keep their distance, unless they're the police.
+	if c.Reported && !ch.Supo {
+		odds *= 0.3
+	}
+	return math.Min(odds, 0.95)
+}
+
+func hasStr(xs []string, x string) bool { return contains(xs, x) }
+
+// Leave ends the scene and moves on to the next slot.
+func (t *Tx) Leave(ctx context.Context) error {
+	if err := t.live(); err != nil {
+		return err
+	}
+	if t.S.Scene == nil {
+		return rule("You're at your desk.")
+	}
+	talked := []string{}
+	for id := range t.S.Scene.Talked {
+		talked = append(talked, id)
+	}
+	sort.Strings(talked)
+	for _, id := range talked {
+		t.summarize(ctx, id)
+	}
+	t.emit("SceneLeft", struct{}{})
+	t.advance()
+	return nil
+}
+
+// ---------- assistant ----------
+
+// AskAssistant sends a message to Peg. She may propose a plan; the engine checks it.
+func (t *Tx) AskAssistant(ctx context.Context, text string) error {
+	if err := t.live(); err != nil {
+		return err
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return rule("Say something.")
+	}
+	if len(text) > 1200 {
+		text = text[:1200]
+	}
+	t.emit("AssistantSaid", AssistantSaid{Speaker: "you", Text: text})
+	out, err := t.AI.Call(ctx, assistantRequest(t))
+	if err != nil {
+		return err
+	}
+	var r assistantReply
+	if err := json.Unmarshal(out, &r); err != nil {
+		return fmt.Errorf("assistant reply: %w", err)
+	}
+	reply := strings.TrimSpace(r.Reply)
+	if r.Plan != nil {
+		pl, why := t.checkPlan(r.Plan)
+		if why != "" {
+			reply += "\n\n(" + why + ")"
+		} else {
+			t.emit("PlanProposed", PlanProposed{Plan: pl})
+		}
+	}
+	if reply == "" {
+		reply = "Right."
+	}
+	t.emit("AssistantSaid", AssistantSaid{Speaker: "peg", Text: reply})
+	return nil
+}
+
+var sizeStaff = map[string]int{"small": 0, "medium": 1, "large": 2}
+var sizeCost = map[string]int{"small": 150, "medium": 500, "large": 1400}
+
+// checkPlan turns the assistant's proposal into a plan the rules allow, or says why not.
+func (t *Tx) checkPlan(r *planReply) (Plan, string) {
+	p := Plan{Kind: r.Kind, Title: strings.TrimSpace(r.Title), Day: r.Day, Slot: r.Slot, Venue: strings.TrimSpace(r.Venue), Size: r.Size, Discreet: r.Discreet, Illicit: r.Illicit, Status: "proposed"}
+	if p.Kind != "meeting" {
+		p.Kind = "event"
+	}
+	if p.Title == "" {
+		p.Title = "Untitled"
+	}
+	if _, ok := sizeStaff[p.Size]; !ok {
+		p.Size = "medium"
+	}
+	if p.Kind == "meeting" {
+		p.Size = "small"
+	}
+	for _, tag := range r.Tags {
+		tag = strings.ToLower(strings.TrimSpace(tag))
+		if tag != "" && len(p.Tags) < 6 {
+			p.Tags = append(p.Tags, tag)
+		}
+	}
+	for _, id := range r.Invitees {
+		if real := CharByHandle(t.C, t.S, id); real != "" {
+			id = real
+		}
+		c := t.S.Chars[id]
+		if c == nil {
+			continue
+		}
+		if !c.Met && !c.KnownName {
+			return p, "Peg can only invite people you've met or have a file on."
+		}
+		if !c.KnownName && p.Kind == "meeting" {
+			return p, "Peg needs a name to set up a meeting. You only know them by sight."
+		}
+		p.Invitees = append(p.Invitees, id)
+	}
+	if p.Kind == "meeting" && len(p.Invitees) == 0 {
+		return p, "A meeting needs someone to meet."
+	}
+	if p.Day < t.S.Day || (p.Day == t.S.Day && p.Slot <= t.S.Slot) {
+		return p, "That time has already passed, or it's now. Pick a later slot."
+	}
+	if p.Day >= t.C.Days() {
+		return p, "That's after your quarterly review."
+	}
+	if p.Slot < 0 || p.Slot > 3 {
+		return p, "Pick morning, afternoon, evening or night."
+	}
+	for _, q := range t.S.Plans {
+		if (q.Status == "confirmed" || q.Status == "proposed") && q.Kind != "invitation" && q.Day == p.Day && q.Slot == p.Slot {
+			return p, fmt.Sprintf("You already have %q then.", q.Title)
+		}
+	}
+	need := sizeStaff[p.Size]
+	if p.Illicit {
+		need++
+	}
+	if need > t.S.Staff {
+		return p, fmt.Sprintf("Not enough staff: that needs %d people and you have %d. A good review would bring more.", need, t.S.Staff)
+	}
+	p.Cost = r.Cost
+	if min := sizeCost[p.Size]; p.Kind == "event" && p.Cost < min {
+		p.Cost = min
+	}
+	if p.Kind == "meeting" && p.Cost < 40 {
+		p.Cost = 40
+	}
+	if p.Cost > t.S.Budget {
+		return p, fmt.Sprintf("That costs about $%d and you have $%d left.", p.Cost, t.S.Budget)
+	}
+	p.ID = fmt.Sprintf("p%d", len(t.S.Plans)+1)
+	return p, ""
+}
+
+// Confirm books a proposed plan and pays for it.
+func (t *Tx) Confirm(id string) error {
+	if err := t.live(); err != nil {
+		return err
+	}
+	p := t.S.Plan(id)
+	if p == nil || p.Status != "proposed" {
+		return rule("Nothing to confirm.")
+	}
+	if p.Cost > t.S.Budget {
+		return rule("Not enough money left.")
+	}
+	t.emit("PlanStatus", PlanStatus{ID: id, Status: "confirmed"})
+	t.emit("BudgetChanged", BudgetChanged{Delta: -p.Cost, Reason: p.Title})
+	switch {
+	case p.Illicit:
+		t.emit("SuspicionChanged", SuspicionChanged{Delta: 12, Report: fmt.Sprintf("The American water attaché is organizing something off the books: %s.", p.Title)})
+	case p.Discreet:
+		t.emit("SuspicionChanged", SuspicionChanged{Delta: 4})
+	}
+	t.emit("AssistantSaid", AssistantSaid{Speaker: "peg", Text: fmt.Sprintf("Booked: %s, %s. $%d out of the budget.", p.Title, t.When(p.Day, p.Slot), p.Cost)})
+	return nil
+}
+
+func (t *Tx) Cancel(id string) error {
+	if err := t.live(); err != nil {
+		return err
+	}
+	p := t.S.Plan(id)
+	if p == nil || (p.Status != "proposed" && p.Status != "confirmed") {
+		return rule("Nothing to cancel.")
+	}
+	if p.Status == "confirmed" {
+		refund := p.Cost / 2
+		t.emit("BudgetChanged", BudgetChanged{Delta: refund, Reason: "cancelled " + p.Title})
+	}
+	t.emit("PlanStatus", PlanStatus{ID: id, Status: "cancelled"})
+	return nil
+}
+
+// When formats a slot for people: "Tuesday 4 January, evening".
+func (t *Tx) When(day, slot int) string { return When(t.C, day, slot) }
+
+func When(c *Content, day, slot int) string {
+	d := c.Date(day)
+	return fmt.Sprintf("%s %d %s, %s", d.Weekday(), d.Day(), d.Month(), SlotNames[slot])
+}
+
+// ---------- notes ----------
+
+func (t *Tx) Note(id, text string) error {
+	if t.S.Chars[id] == nil {
+		return rule("No such file.")
+	}
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return rule("Empty note.")
+	}
+	if len(text) > 600 {
+		text = text[:600]
+	}
+	t.emit("NoteAdded", NoteAdded{Char: id, Text: text})
+	return nil
+}
+
+// ---------- the end ----------
+
+// endTour runs the quarterly review.
+func (t *Tx) endTour() {
+	score, _ := Score(t.C, t.S)
+	grade := "unsatisfactory"
+	switch {
+	case score >= 90:
+		grade = "outstanding"
+	case score >= 45:
+		grade = "satisfactory"
+	}
+	reason := map[string]string{
+		"outstanding":    "Langley is delighted. More money and more people are on the way for next quarter.",
+		"satisfactory":   "HQ is satisfied. Keep going; next quarter they'll expect more.",
+		"unsatisfactory": "HQ is unhappy. This is a formal warning: another quarter like this and you're recalled to Washington.",
+	}[grade]
+	t.emit("CableReceived", CableReceived{Text: "QUARTERLY REVIEW: " + strings.ToUpper(grade) + ". " + strings.ToUpper(reason)})
+	t.emit("GameEnded", GameEnded{Reason: "review", Score: score, Grade: grade})
+}
+
+// Score counts what HQ values: intelligence against its lists, assets recruited, losses.
+func Score(c *Content, s *State) (int, []string) {
+	total := 0
+	var lines []string
+	for f := range s.Disclosed {
+		if v, req := c.FactValue(f); v > 0 {
+			total += v
+			lines = append(lines, fmt.Sprintf("%s: +%d", req, v))
+		}
+	}
+	for _, ch := range c.Characters {
+		cs := s.Chars[ch.ID]
+		if cs.Recruited {
+			total += 15
+			lines = append(lines, fmt.Sprintf("asset %s: +15", ch.Name))
+		}
+		if cs.Reported {
+			total -= 10
+			lines = append(lines, fmt.Sprintf("blown pitch to %s: -10", ch.Name))
+		}
+	}
+	sort.Strings(lines)
+	return total, lines
+}
+
+var errNoAI = errors.New("no AI configured")

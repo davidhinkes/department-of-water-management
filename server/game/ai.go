@@ -1,0 +1,409 @@
+package game
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+// Request is one structured AI call: a system prompt, one user message, and one tool the
+// model must call. The tool's input is the reply.
+type Request struct {
+	Role   string // npc | assistant | interrogation | summary (for logs and mocks)
+	Tier   string // quick | default
+	System string
+	Prompt string
+	Tool   string
+	Schema map[string]any
+	Max    int
+}
+
+type AI interface {
+	Call(ctx context.Context, r Request) (json.RawMessage, error)
+}
+
+// ---------- replies ----------
+
+type npcReply struct {
+	Reply     string   `json:"reply"`
+	ToldName  bool     `json:"told_name"`
+	Facts     []string `json:"facts"`
+	Trust     int      `json:"trust"`
+	Claims    []Claim  `json:"claims"`
+	Exposure  int      `json:"exposure"`
+	CoverSlip int      `json:"cover_slip"`
+	Pitch     *struct {
+		Made  bool   `json:"made"`
+		Lever string `json:"lever"`
+	} `json:"pitch"`
+}
+
+type planReply struct {
+	Kind     string   `json:"kind"`
+	Title    string   `json:"title"`
+	Day      int      `json:"day"`
+	Slot     int      `json:"slot"`
+	Venue    string   `json:"venue"`
+	Invitees []string `json:"invitees"`
+	Size     string   `json:"size"`
+	Discreet bool     `json:"discreet"`
+	Illicit  bool     `json:"illicit"`
+	Tags     []string `json:"tags"`
+	Cost     int      `json:"cost"`
+}
+
+type assistantReply struct {
+	Reply string     `json:"reply"`
+	Plan  *planReply `json:"plan"`
+}
+
+type interroReply struct {
+	Reply       string `json:"reply"`
+	Credibility int    `json:"credibility"`
+}
+
+// ---------- shared prompt parts ----------
+
+const setting = `The setting: Helsinki, Finland, January to March 1977. Finland is neutral but lives in the Soviet Union's shadow. Winter: dark by mid-afternoon, snow, frozen harbor. No mobile phones or internet; people meet face to face, phone landlines, write letters.
+
+The player character is "the attaché": an American posted to the US Embassy as attaché of the U.S. Department of Water Management, officially studying how Finland handles water (pipes, runoff, agriculture, cleanup, contamination) so America can do better. In truth the attaché is a CIA case officer. Running joke: the Department of Water Management is famously bad at water management (their own office ceiling leaks). Most people find the job title faintly absurd.`
+
+func trustWords(n int) string {
+	return []string{
+		"You barely know the attaché and are guarded.",
+		"An acquaintance. Polite, cautious.",
+		"You like the attaché and are fairly open.",
+		"You trust the attaché and will share things you normally wouldn't.",
+		"You are close to the attaché and confide in them.",
+		"You are completely devoted to the attaché.",
+	}[clamp(n, 0, 5)]
+}
+
+func rumorWords(n int) string {
+	return []string{
+		"",
+		"You've heard gossip that the American water attaché asks odd questions for a plumber.",
+		"You've heard the water attaché may be more than a water man. You're wary.",
+		"You're fairly sure the 'water attaché' is an American intelligence officer.",
+	}[clamp(n, 0, 3)]
+}
+
+func authorizedFacts(t *Tx, id string) []Fact {
+	ch, cs := t.C.Char(id), t.S.Chars[id]
+	var out []Fact
+	for _, f := range ch.Facts {
+		if cs.Trust >= f.MinTrust && (!f.AssetOnly || cs.Recruited) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func placeName(t *Tx, place string) string {
+	if strings.HasPrefix(place, "plan:") {
+		if p := t.S.Plan(strings.TrimPrefix(place, "plan:")); p != nil {
+			return p.Title + " (" + p.Venue + ")"
+		}
+	}
+	if p := t.C.Place(place); p != nil {
+		return p.Name
+	}
+	return "somewhere else (home, work or elsewhere in town)"
+}
+
+func transcript(t *Tx, id string, from int) string {
+	cs := t.S.Chars[id]
+	var b strings.Builder
+	lastDay, lastSlot := -1, -1
+	for _, l := range cs.Lines[from:] {
+		if l.Day != lastDay || l.Slot != lastSlot {
+			fmt.Fprintf(&b, "\n[%s]\n", t.When(l.Day, l.Slot))
+			lastDay, lastSlot = l.Day, l.Slot
+		}
+		who := "Attaché"
+		if l.Speaker == "them" {
+			who = t.C.Char(id).Name
+		}
+		fmt.Fprintf(&b, "%s: %s\n", who, l.Text)
+	}
+	return b.String()
+}
+
+// ---------- characters ----------
+
+func npcRequest(t *Tx, id, pitchOutcome string) Request {
+	ch, cs := t.C.Char(id), t.S.Chars[id]
+	var sys strings.Builder
+	sys.WriteString("You play one character in a spy game. Stay in character. Speak English (the attaché speaks no Finnish or Russian). Reply with what your character says: 1 to 4 sentences, natural spoken dialogue. A brief action in parentheses is fine. Never narrate the game, mention rules, dice, trust or facts, or break character.\n\n")
+	sys.WriteString(setting)
+	fmt.Fprintf(&sys, "\n\nYOU ARE %s. %s.\nPersonality: %s\n", ch.Name, ch.Role, ch.Personality)
+	if ch.WaterExpert {
+		sys.WriteString("You are a genuine water expert. Ask the attaché real technical questions about American water practice. If the attaché bluffs or clearly knows nothing, notice it (set cover_slip).\n")
+	}
+	if len(ch.Secrets) > 0 {
+		sys.WriteString("\nThings you keep hidden, and the cover story you tell instead (keep to it):\n")
+		for _, s := range ch.Secrets {
+			fmt.Fprintf(&sys, "- %s: you claim: %s\n", s.Topic, s.Claim)
+		}
+	}
+	if ch.KGB {
+		sys.WriteString("\nSecretly you serve the KGB. The KGB keeps an extensive file on every American diplomat and assumes this 'water attaché' is CIA under cover; you are cordial, probe him, and would love to compromise or recruit him. You never confess.\n")
+	}
+	if ch.Supo {
+		sys.WriteString("\nSecretly you are a Finnish Security Police officer watching foreigners; your service keeps files on every foreign diplomat. You never admit it.\n")
+	}
+	sys.WriteString(`
+HOW TO FILL THE RESPOND TOOL
+- reply: your spoken words.
+- told_name: true only if, in this reply, you tell the attaché your name (or it is clearly established).
+- facts: ids of facts from "THINGS YOU MAY REVEAL" that your reply actually conveys. Reveal a fact only if the conversation genuinely leads there and it fits your character; usually reveal none. Never reveal secrets that are not listed; if asked about them, deflect or tell your cover story. Never invent intelligence (names, plans, codes, technical secrets) beyond the listed facts.
+- trust: +1 if the attaché was good company, respectful, helpful or appealed to what you care about; -1 if rude, pushy, creepy or suspicious; otherwise 0.
+- claims: statements of fact you make about yourself, your whereabouts or others that matter (topic, text, and true=false if it is a lie or cover story). Usually empty.
+- exposure: how much the attaché just revealed about secret work: 0 ordinary talk; 1 oddly pointed questions about Soviets, officials or secrets; 2 hints at intelligence work or illicit plans; 3 openly admits spying, offers money for secrets, or describes something illegal.
+- cover_slip: 0 normally; 1 if the attaché seemed vague about water when it mattered; 2 if he plainly knows nothing about his supposed field.
+- pitch: made=true only if the attaché explicitly asks you to secretly work for him, pass him information, or offers money or help in exchange for secrets. lever: the appeal he used (money, ideology, friendship, ego, pressure).
+`)
+	var u strings.Builder
+	fmt.Fprintf(&u, "NOW: %s. ", t.When(t.S.Day, t.S.Slot))
+	if sc := t.S.Scene; sc != nil {
+		fmt.Fprintf(&u, "Place: %s. %s\n", sc.Name, sc.Desc)
+		if ce := t.C.CircuitEvent(sc.PlanID); ce != nil {
+			fmt.Fprintf(&u, "This event is hosted by %s.\n", ce.Host)
+		}
+		var others []string
+		for _, o := range sc.Present {
+			if o != id {
+				others = append(others, t.C.Char(o).Name)
+			}
+		}
+		if len(others) > 0 {
+			fmt.Fprintf(&u, "Also here: %s.\n", strings.Join(others, ", "))
+		}
+	}
+	fmt.Fprintf(&u, "\nYOUR RELATIONSHIP WITH THE ATTACHÉ: %s\n", trustWords(cs.Trust))
+	if !cs.KnownName {
+		u.WriteString("The attaché does not know your name yet.\n")
+	}
+	if cs.Recruited {
+		u.WriteString("You have secretly agreed to help the attaché. Be careful in public, but share what you know when it's safe.\n")
+	}
+	if cs.Reported {
+		u.WriteString("The attaché once tried to recruit you as a spy. You turned him down and you are wary of him.\n")
+	}
+	if w := rumorWords(cs.Rumor); w != "" && !cs.Recruited {
+		u.WriteString(w + "\n")
+	}
+	facts := authorizedFacts(t, id)
+	if len(facts) > 0 {
+		u.WriteString("\nTHINGS YOU MAY REVEAL (only if it comes up naturally):\n")
+		for _, f := range facts {
+			mark := ""
+			if hasStr(cs.Learned, f.ID) {
+				mark = " (already told the attaché)"
+			}
+			fmt.Fprintf(&u, "- %s: %s%s\n", f.ID, f.Text, mark)
+		}
+	} else {
+		u.WriteString("\nTHINGS YOU MAY REVEAL: nothing secret yet. Keep to small talk and your cover.\n")
+	}
+	if len(cs.Claims) > 0 {
+		u.WriteString("\nTHINGS YOU HAVE ALREADY TOLD THE ATTACHÉ (stay consistent, including any lies):\n")
+		for _, c := range cs.Claims {
+			fmt.Fprintf(&u, "- %s: %s\n", c.Topic, c.Text)
+		}
+	}
+	var where []string
+	for d := t.S.Day - 7; d <= t.S.Day; d++ {
+		for sl := 0; sl < 4; sl++ {
+			if d < 0 || (d == t.S.Day && sl >= t.S.Slot) {
+				continue
+			}
+			if p, ok := t.S.Where[whereKey(id, d, sl)]; ok && p != "" {
+				where = append(where, fmt.Sprintf("- %s: %s", t.When(d, sl), placeName(t, p)))
+			}
+		}
+	}
+	if len(where) > 0 {
+		u.WriteString("\nWHERE YOU ACTUALLY WERE RECENTLY (the truth; lie about it only to protect a secret, and record any lie as a claim):\n" + strings.Join(where, "\n") + "\n")
+	}
+	if cs.Summary != "" {
+		fmt.Fprintf(&u, "\nWHAT HAPPENED IN EARLIER CONVERSATIONS WITH THE ATTACHÉ:\n%s\n", cs.Summary)
+	}
+	u.WriteString("\nCONVERSATION:" + transcript(t, id, cs.SummaryUpto))
+	if pitchOutcome != "" {
+		fmt.Fprintf(&u, "\nThe attaché has just made a recruitment pitch. The outcome is decided: %s Reply accordingly, in character. Set pitch.made=false.\n", pitchOutcome)
+	} else {
+		u.WriteString("\nReply to the attaché's last line.\n")
+	}
+	ids := []any{}
+	for _, f := range facts {
+		ids = append(ids, f.ID)
+	}
+	factItems := map[string]any{"type": "string"}
+	if len(ids) > 0 {
+		factItems["enum"] = ids
+	}
+	return Request{Role: "npc", Tier: "quick", System: sys.String(), Prompt: u.String(), Tool: "respond", Max: 700, Schema: obj(map[string]any{
+		"reply":      str(),
+		"told_name":  map[string]any{"type": "boolean"},
+		"facts":      map[string]any{"type": "array", "items": factItems},
+		"trust":      map[string]any{"type": "integer", "enum": []any{-1, 0, 1}},
+		"claims":     map[string]any{"type": "array", "items": obj(map[string]any{"topic": str(), "text": str(), "true": map[string]any{"type": "boolean"}}, "topic", "text", "true")},
+		"exposure":   map[string]any{"type": "integer", "enum": []any{0, 1, 2, 3}},
+		"cover_slip": map[string]any{"type": "integer", "enum": []any{0, 1, 2}},
+		"pitch":      obj(map[string]any{"made": map[string]any{"type": "boolean"}, "lever": map[string]any{"type": "string", "enum": []any{"money", "ideology", "friendship", "ego", "pressure", "none"}}}, "made", "lever"),
+	}, "reply", "told_name", "facts", "trust", "claims", "exposure", "cover_slip", "pitch")}
+}
+
+func obj(props map[string]any, required ...string) map[string]any {
+	return map[string]any{"type": "object", "properties": props, "required": required}
+}
+
+func str() map[string]any { return map[string]any{"type": "string"} }
+
+// ---------- the assistant ----------
+
+func assistantRequest(t *Tx) Request {
+	var sys strings.Builder
+	fmt.Fprintf(&sys, "You are %s. %s\n\n", t.C.Assistant.Name, t.C.Assistant.Bio)
+	sys.WriteString(setting)
+	sys.WriteString(`
+
+The attaché (your boss) chats with you to arrange things. You do logistics only: you set up events of any kind (official receptions, lectures, jazz nights, sauna evenings, card games, anything, including discreet or illegal ones run quietly through your staff), and one-on-one meetings with people the attaché knows by name. You don't brief on targets or say who anyone really is. You're dry, competent, a little funny, and you call the cover job "the Department".
+
+When the attaché clearly asks you to arrange something and the time is settled, propose it in "plan" and say briefly what you've set up and roughly what it costs, ending by asking them to confirm. If the time, day or details are unclear, ask one short question and leave out plan. Never propose a plan for a time that has passed.
+
+Plan fields:
+- kind: "event" (you host; people may come) or "meeting" (one-on-one or a few named people).
+- title: short, e.g. "Jazz night at the residence", "Lunch with Liisa Aaltonen".
+- day: the day number from the calendar below. slot: 0 morning, 1 afternoon, 2 evening, 3 night.
+- venue: where it is and what it's like, one or two sentences.
+- invitees: ids from the people list (only people listed). Events may also be open to anyone who hears about it.
+- size: small (a handful of guests, about $150 or more; no extra staff), medium (about $500 or more; needs 1 staff), large (about $1,400 or more; needs 2 staff). Meetings are small, about $40 to $120.
+- discreet: true if kept quiet and off the official calendar. illicit: true if illegal or scandalous (gambling, black market, honey traps). Illicit things need one more staff.
+- tags: what it's about, from: jazz, poker, sauna, water, lecture, official, diplomatic, trade, fishing, film, dinner, illicit.
+- cost: dollars.
+`)
+	var u strings.Builder
+	fmt.Fprintf(&u, "NOW: day %d, %s.\nBudget left: $%d. Staff under you: %d.\n", t.S.Day, t.When(t.S.Day, t.S.Slot), t.S.Budget, t.S.Staff)
+	u.WriteString("\nCALENDAR (day number: date):\n")
+	for d := t.S.Day; d < t.S.Day+21 && d < t.C.Days(); d++ {
+		dt := t.C.Date(d)
+		fmt.Fprintf(&u, "%d: %s %d %s\n", d, dt.Weekday(), dt.Day(), dt.Month())
+	}
+	u.WriteString("\nBOOKED OR PROPOSED:\n")
+	n := 0
+	for _, p := range t.S.Plans {
+		if p.Status == "confirmed" || p.Status == "proposed" {
+			fmt.Fprintf(&u, "- %s (%s, %s)\n", p.Title, t.When(p.Day, p.Slot), p.Status)
+			n++
+		}
+	}
+	if n == 0 {
+		u.WriteString("- nothing\n")
+	}
+	u.WriteString("\nPEOPLE THE ATTACHÉ CAN INVITE (id: how you know them). Never mention ids in your reply:\n")
+	ids := t.charIDs()
+	sort.Strings(ids)
+	for _, id := range ids {
+		cs := t.S.Chars[id]
+		if !cs.Met && !cs.KnownName {
+			continue
+		}
+		ch := t.C.Char(id)
+		if cs.KnownName {
+			fmt.Fprintf(&u, "%s: %s\n", Handle(t.S, id), ch.Name)
+		} else {
+			fmt.Fprintf(&u, "%s: %s (name unknown; can be invited to events, not to meetings)\n", Handle(t.S, id), ch.Descriptor)
+		}
+	}
+	u.WriteString("\nCHAT SO FAR:\n")
+	lines := t.S.Assistant
+	if len(lines) > 16 {
+		lines = lines[len(lines)-16:]
+	}
+	for _, l := range lines {
+		who := "Peg"
+		if l.Speaker == "you" {
+			who = "Attaché"
+		}
+		fmt.Fprintf(&u, "%s: %s\n", who, l.Text)
+	}
+	u.WriteString("\nReply to the attaché's last message.")
+	plan := obj(map[string]any{
+		"kind":     map[string]any{"type": "string", "enum": []any{"event", "meeting"}},
+		"title":    str(),
+		"day":      map[string]any{"type": "integer"},
+		"slot":     map[string]any{"type": "integer", "enum": []any{0, 1, 2, 3}},
+		"venue":    str(),
+		"invitees": map[string]any{"type": "array", "items": str()},
+		"size":     map[string]any{"type": "string", "enum": []any{"small", "medium", "large"}},
+		"discreet": map[string]any{"type": "boolean"},
+		"illicit":  map[string]any{"type": "boolean"},
+		"tags":     map[string]any{"type": "array", "items": str()},
+		"cost":     map[string]any{"type": "integer"},
+	}, "kind", "title", "day", "slot", "venue", "invitees", "size", "discreet", "illicit", "tags", "cost")
+	return Request{Role: "assistant", Tier: "quick", System: sys.String(), Prompt: u.String(), Tool: "respond", Max: 800, Schema: obj(map[string]any{
+		"reply": str(),
+		"plan":  plan,
+	}, "reply")}
+}
+
+// ---------- the Security Police ----------
+
+func interroRequest(t *Tx, final bool) Request {
+	halme := t.C.Char("halme")
+	var sys strings.Builder
+	fmt.Fprintf(&sys, "You are %s, an inspector of the Suojelupoliisi, the Finnish Security Police, questioning the American embassy's water attaché, whom you suspect is a spy. ", halme.Name)
+	if t.S.Chars["halme"].Met {
+		sys.WriteString("The attaché may recognize you: you have posed as an office-machine salesman around town. ")
+	}
+	sys.WriteString("You are courteous, patient and relentless. Finland is neutral and careful: you can't hold a diplomat, but you can make his life very difficult or have him expelled. Ask one pointed question at a time, built on what you know, without revealing your sources. Notice evasions and contradictions with what he said earlier. Keep replies to 1 to 3 sentences.\n\n")
+	sys.WriteString(setting)
+	var u strings.Builder
+	u.WriteString("WHAT THE SECURITY POLICE HAVE HEARD:\n")
+	if len(t.S.Reports) == 0 {
+		u.WriteString("- Only general interest in a new American with an odd job title.\n")
+	}
+	for _, r := range t.S.Reports {
+		fmt.Fprintf(&u, "- %s\n", r)
+	}
+	u.WriteString("\nTHE CONVERSATION SO FAR:\n")
+	for _, l := range t.S.Interro.Lines {
+		who := map[string]string{"you": "Attaché", "narrator": "(Narration)"}[l.Speaker]
+		if who == "" {
+			who = "You"
+		}
+		fmt.Fprintf(&u, "%s: %s\n", who, l.Text)
+	}
+	if final {
+		u.WriteString("\nThat was his last answer. In reply, end the interview with a short, polite, ominous closing remark (don't announce any decision). Also judge his credibility across the whole interview: 1 clearly lying or contradicting himself, 3 evasive but plausible, 5 entirely convincing.")
+	} else {
+		u.WriteString("\nAsk your next question. Set credibility to 3 (it is ignored until the end).")
+	}
+	return Request{Role: "interrogation", Tier: "quick", System: sys.String(), Prompt: u.String(), Tool: "respond", Max: 600, Schema: obj(map[string]any{
+		"reply":       str(),
+		"credibility": map[string]any{"type": "integer", "enum": []any{1, 2, 3, 4, 5}},
+	}, "reply", "credibility")}
+}
+
+// ---------- memory ----------
+
+func summaryRequest(t *Tx, id string, upto int) Request {
+	ch, cs := t.C.Char(id), t.S.Chars[id]
+	var u strings.Builder
+	if cs.Summary != "" {
+		fmt.Fprintf(&u, "EARLIER SUMMARY:\n%s\n\n", cs.Summary)
+	}
+	u.WriteString("NEWER CONVERSATION:")
+	tmp := *cs
+	tmp.Lines = cs.Lines[:upto]
+	saved := t.S.Chars[id]
+	t.S.Chars[id] = &tmp
+	u.WriteString(transcript(t, id, cs.SummaryUpto))
+	t.S.Chars[id] = saved
+	fmt.Fprintf(&u, "\nWrite %s's memory of everything so far with the attaché, in under 150 words, from %s's point of view: what was discussed, promised, revealed, lied about, and how they feel about the attaché.", ch.Name, ch.Name)
+	return Request{Role: "summary", Tier: "quick", System: "You summarize conversations in a spy game for a character's memory. Be concrete and brief.", Prompt: u.String(), Tool: "remember", Max: 500, Schema: obj(map[string]any{"summary": str()}, "summary")}
+}

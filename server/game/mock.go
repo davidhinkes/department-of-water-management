@@ -1,0 +1,96 @@
+package game
+
+import (
+	"context"
+	"encoding/json"
+	"regexp"
+	"strings"
+)
+
+// MockAI answers every role with simple, well-formed replies. It lets the game run without
+// an API key and drives the engine tests. It never stands in for real model behavior.
+type MockAI struct{}
+
+var factIDRe = regexp.MustCompile(`- (F_[a-z_]+): `)
+
+func lastLine(prompt, prefix string) string {
+	lines := strings.Split(prompt, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if strings.HasPrefix(lines[i], prefix) {
+			return strings.TrimPrefix(lines[i], prefix)
+		}
+	}
+	return ""
+}
+
+func (MockAI) Call(_ context.Context, r Request) (json.RawMessage, error) {
+	var out any
+	switch r.Role {
+	case "npc":
+		said := strings.ToLower(lastLine(r.Prompt, "Attaché: "))
+		reply := npcReply{Reply: "(offline) They nod politely and talk about the weather.", Trust: 1, Facts: []string{}, Claims: []Claim{}}
+		if strings.Contains(said, "name") {
+			reply.ToldName = true
+			reply.Reply = "(offline) They tell you their name."
+		}
+		if strings.Contains(said, "secret") || strings.Contains(said, "tell me") {
+			if m := factIDRe.FindAllStringSubmatch(r.Prompt, -1); len(m) > 0 {
+				reply.Facts = []string{m[0][1]}
+				reply.Reply = "(offline) They lower their voice and tell you something."
+			}
+		}
+		if strings.Contains(said, "spy") {
+			reply.Exposure = 3
+		}
+		if strings.Contains(said, "work for") || strings.Contains(said, "work with") {
+			reply.Pitch = &struct {
+				Made  bool   `json:"made"`
+				Lever string `json:"lever"`
+			}{true, "money"}
+		}
+		if strings.Contains(r.Prompt, "The outcome is decided") {
+			reply.Pitch = nil
+			reply.Reply = "(offline) They answer your proposal."
+		}
+		out = reply
+	case "assistant":
+		said := strings.ToLower(lastLine(r.Prompt, "Attaché: "))
+		day := 0
+		if m := regexp.MustCompile(`NOW: day (\d+)`).FindStringSubmatch(r.Prompt); m != nil {
+			for _, c := range m[1] {
+				day = day*10 + int(c-'0')
+			}
+		}
+		rep := assistantReply{Reply: "(offline) What would you like me to set up, and when?"}
+		switch {
+		case strings.Contains(said, "poker"):
+			rep.Reply = "(offline) A card game it is. Confirm and I'll book it."
+			rep.Plan = &planReply{Kind: "event", Title: "Poker night", Day: day + 1, Slot: 3, Venue: "A back room above a garage in Kallio.", Size: "small", Discreet: true, Illicit: true, Tags: []string{"poker", "illicit"}, Cost: 200}
+		case strings.Contains(said, "party") || strings.Contains(said, "jazz"):
+			rep.Reply = "(offline) A jazz evening. Confirm and I'll book it."
+			rep.Plan = &planReply{Kind: "event", Title: "Jazz evening", Day: day + 1, Slot: 2, Venue: "The embassy's reception room, a trio from Stockholm.", Size: "medium", Tags: []string{"jazz", "diplomatic"}, Cost: 600}
+		case strings.Contains(said, "lunch with "):
+			who := strings.TrimSpace(strings.SplitN(said, "lunch with ", 2)[1])
+			rep.Reply = "(offline) Lunch it is. Confirm and I'll book it."
+			rep.Plan = &planReply{Kind: "meeting", Title: "Lunch", Day: day + 1, Slot: 1, Venue: "Restaurant Savoy.", Invitees: []string{handleFor(r.Prompt, who)}, Size: "small", Tags: []string{"dinner"}, Cost: 60}
+		}
+		out = rep
+	case "interrogation":
+		out = interroReply{Reply: "(offline) And why would a water engineer need to know that?", Credibility: 3}
+	case "summary":
+		out = map[string]string{"summary": "(offline) We talked a few times."}
+	default:
+		out = map[string]string{}
+	}
+	return json.Marshal(out)
+}
+
+// handleFor finds the id the assistant prompt lists for a name.
+func handleFor(prompt, who string) string {
+	for _, l := range strings.Split(prompt, "\n") {
+		if i := strings.Index(l, ": "); i > 0 && strings.Contains(strings.ToLower(l[i:]), strings.Fields(who)[0]) {
+			return l[:i]
+		}
+	}
+	return who
+}

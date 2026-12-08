@@ -1,0 +1,94 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/davidhinkes/department-of-water-management/server/game"
+)
+
+func testServer(t *testing.T, st Store) *httptest.Server {
+	s := &server{content: game.LoadContent(), store: st, ai: game.MockAI{}, aiKind: "offline", staticDir: t.TempDir(),
+		dailyLimit: 100, perIP: map[string][]time.Time{}, locks: map[string]*sync.Mutex{}}
+	ts := httptest.NewServer(s.routes())
+	t.Cleanup(ts.Close)
+	return ts
+}
+
+func post(t *testing.T, url string, body any) (int, map[string]any) {
+	b, _ := json.Marshal(body)
+	r, err := http.Post(url, "application/json", bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Body.Close()
+	var out map[string]any
+	json.NewDecoder(r.Body).Decode(&out)
+	return r.StatusCode, out
+}
+
+func playThrough(t *testing.T, st Store) {
+	ts := testServer(t, st)
+	code, g := post(t, ts.URL+"/api/games", map[string]string{"name": "Smith"})
+	if code != 200 {
+		t.Fatalf("new game: %d %v", code, g)
+	}
+	id := g["id"].(string)
+	if code, out := post(t, ts.URL+"/api/games/"+id+"/act", map[string]string{"action": "goto", "place": "torni"}); code != 200 {
+		t.Fatalf("goto: %d %v", code, out)
+	}
+	if code, out := post(t, ts.URL+"/api/games/"+id+"/act", map[string]string{"action": "goto", "place": "ekberg"}); code != 400 || !strings.Contains(out["error"].(string), "Leave") {
+		t.Fatalf("a refused move should explain itself: %d %v", code, out)
+	}
+	if code, _ := post(t, ts.URL+"/api/games/"+id+"/act", map[string]string{"action": "leave"}); code != 200 {
+		t.Fatal("leave")
+	}
+	r, _ := http.Get(ts.URL + "/api/games/" + id)
+	var v struct{ View game.View }
+	json.NewDecoder(r.Body).Decode(&v)
+	if v.View.Name != "Smith" || v.View.Slot != 1 {
+		t.Fatalf("reloaded game is wrong: %+v", v.View)
+	}
+}
+
+func TestPlayThroughMemory(t *testing.T) { playThrough(t, newMemStore()) }
+
+// Runs against a real Postgres when PG_TEST_URL is set.
+func TestPlayThroughPostgres(t *testing.T) {
+	url := os.Getenv("PG_TEST_URL")
+	if url == "" {
+		t.Skip("PG_TEST_URL not set")
+	}
+	pg, err := newPGStore(context.Background(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	playThrough(t, pg)
+}
+
+func TestAppendRejectsAStaleWriter(t *testing.T) {
+	m := newMemStore()
+	ev := game.Event{Seq: 1, Type: "GameStarted", Data: json.RawMessage(`{}`)}
+	if err := m.Append(context.Background(), "g", []game.Event{ev}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Append(context.Background(), "g", []game.Event{ev}); err != ErrConflict {
+		t.Fatalf("second writer with the same seq got %v", err)
+	}
+}
+
+func TestClientIPUsesProxyEntry(t *testing.T) {
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Header.Set("X-Forwarded-For", "6.6.6.6, 1.2.3.4")
+	if got := clientIP(r); got != "1.2.3.4" {
+		t.Fatalf("got %s", got)
+	}
+}
