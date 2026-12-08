@@ -68,6 +68,9 @@ async function act(a: Record<string, string>, thinking = "", draftKey = "") {
   if (busy) return;
   busy = true;
   const chat = a.action === "talk" ? "talk" : a.action === "assistant" ? "peg" : a.action === "answer" ? "answer" : null;
+  // A sent line leaves its box at once; it comes back only if sending fails.
+  const sent = draftKey ? drafts[draftKey] : undefined;
+  if (draftKey) delete drafts[draftKey];
   if (chat) {
     pending = { where: chat, text: a.text };
     render();
@@ -75,7 +78,6 @@ async function act(a: Record<string, string>, thinking = "", draftKey = "") {
   try {
     const j = await api(`/api/games/${gameId}/act`, a);
     view = j.view;
-    if (draftKey) delete drafts[draftKey];
     const notes = view?.notices || [];
     lastNotices = a.action === "talk" && notes.length ? { who: a.char, items: notes } : null;
     pending = null;
@@ -83,6 +85,7 @@ async function act(a: Record<string, string>, thinking = "", draftKey = "") {
     if (a.action !== "talk") for (const n of notes) toast(n);
   } catch (e) {
     pending = null;
+    if (draftKey && sent !== undefined && !drafts[draftKey]) drafts[draftKey] = sent;
     toast((e as Error).message, true);
     render();
   } finally {
@@ -141,7 +144,7 @@ function composer(key: string, placeholder: string, send: (text: string) => void
       go();
     }
   });
-  return h("div", { class: "composer" + (busy ? " busy" : "") }, ta, h("button", { class: "send", onclick: go, "aria-label": "Send", disabled: busy }, "Say"));
+  return h("div", { class: "composer" }, ta, h("button", { class: "send", onclick: go, "aria-label": "Send" }, "Say"));
 }
 
 function scrollDown(el: HTMLElement) {
@@ -151,8 +154,12 @@ function scrollDown(el: HTMLElement) {
 // ---------- screens ----------
 
 function render() {
+  // Keep the scroll position when re-rendering the same tab, so actions don't jump to the top.
+  const oldMain = app.querySelector(".main");
+  const keep = oldMain && oldMain.getAttribute("data-tab") === tab ? oldMain.scrollTop : 0;
   app.replaceChildren();
-  app.classList.toggle("fill", !!view && tab === "desk" && !view.interrogation && !view.over && !(talkingTo && view.scene));
+  // Game screens are one fixed-height column: top bar, scrolling middle, tab bar. Nothing floats.
+  app.classList.toggle("game", !!view && !view.over && !view.interrogation && !(talkingTo && view.scene));
   if (!view) return title();
   if (view.interrogation) return interrogation(view);
   if (view.over) return ending(view);
@@ -161,10 +168,11 @@ function render() {
 
   maybeBriefing(view);
   app.append(topbar(view));
-  const main = h("main", { class: "main" });
+  const main = h("main", { class: "main", "data-tab": tab });
   app.append(main);
   ({ town, desk, calendar, files, hq } as Record<string, (v: View, m: HTMLElement) => void>)[tab](view, main);
   app.append(tabs(view));
+  if (keep && tab !== "desk") main.scrollTop = keep;
 }
 
 function title() {
@@ -275,7 +283,7 @@ function town(v: View, m: HTMLElement) {
       h("div", { class: "card-title" }, p.title),
       h("div", { class: "card-body" }, p.venue),
       p.assessment ? h("div", { class: "assess" + (/front|KGB/.test(p.assessment) ? " warn" : "") }, p.assessment) : null,
-      h("div", { class: "go" }, "Go →")));
+      h("div", { class: "row go-row" }, h("span", { class: "go" }, "Go now →"))));
   }
   const grid = h("div", { class: "places" });
   for (const p of v.places) {
@@ -436,6 +444,7 @@ function fileView(p: Person, m: HTMLElement) {
   m.append(
     h("button", { class: "back-link", onclick: () => { openFile = ""; render(); } }, "← All files"),
     h("div", { class: "dossier" },
+      h("div", { class: "confidential" }, "Confidential"),
       h("div", { class: "dossier-head" }, svg(portrait(p.look, 96, p.label)), h("div", {}, h("div", { class: "fname big" }, p.name || "Name unknown"), h("div", { class: "frole" }, p.role || p.descriptor), p.mood ? h("span", { class: "tag mood " + p.mood.replace(/ /g, "-") }, p.mood) : null)),
       p.file?.length ? h("div", { class: "fsec" }, h("h4", {}, "HQ file"), ...p.file.map((f) => h("p", { class: "typed" }, f))) : null,
       p.learned?.length ? h("div", { class: "fsec" }, h("h4", {}, "What you've learned"), ...p.learned.map((f) => h("p", { class: "typed" }, f))) : null,
@@ -483,7 +492,7 @@ function ending(v: View) {
     h("h1", {}, h("span", { class: "water" }, e.grade.toUpperCase())),
     h("p", { class: "lede" }, v.cables[0]?.text || ""),
     h("div", { class: "score" }, `Score ${e.score}`),
-    h("ul", { class: "scorelines" }, ...e.lines.map((l) => h("li", {}, l))),
+    h("ul", { class: "scorelines" }, ...(e.lines || []).map((l) => h("li", {}, l))),
     e.missed?.length ? h("div", { class: "debrief" }, h("h3", { class: "dayhead" }, "What you missed"), ...e.missed.map((m) => h("p", {}, m))) : null,
     h("button", { class: "primary", onclick: () => { localStorage.removeItem("dwm.game"); gameId = ""; view = null; render(); } }, "A new posting"),
     svg(skyline()),
@@ -491,8 +500,6 @@ function ending(v: View) {
 }
 
 startSnow(document.getElementById("snow") as HTMLCanvasElement);
-// On phones the keyboard covers the bottom of the screen; hide the tab bar while typing.
-document.addEventListener("focusin", (e) => { if ((e.target as HTMLElement).matches("textarea, input")) document.body.classList.add("kb"); });
-document.addEventListener("focusout", () => document.body.classList.remove("kb"));
+
 if (gameId) load();
 else render();

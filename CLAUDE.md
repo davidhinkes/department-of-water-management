@@ -48,6 +48,8 @@ scripts/playthrough.py    every screen at phone size -> shots/
 - `npm run build`, `npm run dev` (proxies /api to :8080)
 - `cd server && go test ./...` (`PG_TEST_URL=...` also tests the Postgres store)
 - `python3 scripts/playthrough.py http://localhost:8080/` and look at `shots/`
+- `python3 scripts/overlaps.py http://localhost:8080/` fails on overlapping text or controls at
+  390px and 320px (run the server with `PER_IP_PER_MINUTE=100000` locally)
 - Run shell tests with `set -o pipefail` (Mens Rea L28).
 
 ## Models
@@ -60,6 +62,8 @@ per interrogation answer, and an occasional memory summary when leaving a scene.
 
 - Model text reaches the page only through `textContent` (the `h()` helper). `html` is only
   for our own SVG.
+- Layout: game screens are one screen-tall column (top bar, scrolling middle, tab bar). No
+  `position: fixed` bars and no absolutely positioned decorations over text (L8).
 - Audience: adults, PG-13 to R (see docs/design.md, "Audience and tone").
 - Visual style: Helsinki winter. Night blue, snow, amber window light, copper-green domes,
   Josefin Sans display, Source Serif body, Special Elite for cables and files.

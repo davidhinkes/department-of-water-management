@@ -621,7 +621,7 @@ func (t *Tx) endTour() {
 // Score counts what HQ values: intelligence against its lists, assets recruited, losses.
 func Score(c *Content, s *State) (int, []string) {
 	total := 0
-	var lines []string
+	lines := []string{} // never null in the view (L7)
 	for f := range s.Disclosed {
 		if v, req := c.FactValue(f); v > 0 {
 			total += v

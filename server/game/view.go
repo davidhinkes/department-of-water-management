@@ -289,7 +289,7 @@ func briefing(c *Content, s *State) *Briefing {
 
 // missed lists what HQ wanted, or would have loved, that you never reported.
 func missed(c *Content, s *State) []string {
-	var out []string
+	out := []string{}
 	for _, rs := range [][]Requirement{c.Requirements, c.Opportunities} {
 		for _, r := range rs {
 			got := false
@@ -299,7 +299,7 @@ func missed(c *Content, s *State) []string {
 				}
 			}
 			if !got {
-				out = append(out, r.Title+" "+r.Debrief)
+				out = append(out, strings.TrimSuffix(r.Title, ".")+": "+r.Debrief)
 			}
 		}
 	}

@@ -416,3 +416,12 @@ func TestNoExpulsionOnAFirstDetention(t *testing.T) {
 		t.Fatal("a first detention should never end in expulsion")
 	}
 }
+
+func TestL7EndingListsAreNeverNull(t *testing.T) {
+	h := newHarness(t)
+	h.log = append(h.log, mkEvent(h, "GameEnded", GameEnded{Reason: "review", Grade: "unsatisfactory"}))
+	b, _ := json.Marshal(BuildView(h.c, h.state(), nil))
+	if strings.Contains(string(b), `"lines":null`) || strings.Contains(string(b), `"missed":null`) {
+		t.Fatal("ending lists must be [] not null")
+	}
+}

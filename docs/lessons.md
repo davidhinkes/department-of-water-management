@@ -13,6 +13,8 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L4 | Anachronisms from the model | prompt rule |
 | L5 | An empty room crashed the client | test `TestL5EmptySceneSendsAnEmptyList` + client guard |
 | L6 | A CSS class name collided | rule |
+| L7 | The end-of-tour screen crashed with a score of 0 | test + client guard |
+| L8 | The tab bar jumped up and down on phones | layout rule + `scripts/overlaps.py` |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -51,3 +53,17 @@ hit it because its rolls always put someone in the bar (Mens Rea L8: run the liv
 The day dots used the class `past`, which the calendar already used for its past-event rows
 (padding, border), so the first dot rendered as a tall oval. Rule: scope new classes under
 their component (`.dots-day i.gone`) or pick names not already in `style.css`; grep first.
+
+## L7. The end-of-tour screen crashed with a score of 0 (Dec 2026, overlap script)
+
+A tour with nothing reported sent `lines: null` (a nil Go slice), and the ending screen called
+`.map` on it. Same root cause as L5. `Score` now starts from an empty list, and the client
+guards. Test: `TestL7EndingListsAreNeverNull`. Rule: in `BuildView`, every list is `[]`.
+
+## L8. The tab bar jumped up and down on phones (Dec 2026, David)
+
+The tab bar was `position: fixed` at the bottom, and a focus handler hid it while typing. On
+iPhone, Safari's own toolbar and the keyboard move fixed elements, and the show/hide made it
+pop. Game screens are now one column exactly the screen's height (top bar, scrolling middle,
+tab bar), with nothing floating, and the hide-on-focus code is gone. `scripts/overlaps.py`
+walks every screen at 390px and 320px and fails on overlapping text or controls.

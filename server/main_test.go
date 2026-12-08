@@ -16,7 +16,7 @@ import (
 
 func testServer(t *testing.T, st Store) *httptest.Server {
 	s := &server{content: game.LoadContent(), store: st, ai: game.MockAI{}, aiKind: "offline", staticDir: t.TempDir(),
-		dailyLimit: 100, perIP: map[string][]time.Time{}, locks: map[string]*gameLock{}}
+		dailyLimit: 100, perMinute: 40, perIP: map[string][]time.Time{}, locks: map[string]*gameLock{}}
 	ts := httptest.NewServer(s.routes())
 	t.Cleanup(ts.Close)
 	return ts

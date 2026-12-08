@@ -14,6 +14,7 @@
 //	MODEL_QUICK         default claude-haiku-5-5
 //	MODEL_DEFAULT       default claude-sonnet-5-5
 //	DAILY_REQUEST_LIMIT default 3000 Claude calls per day across all players
+//	PER_IP_PER_MINUTE   default 40 requests a minute per address
 //	ANTHROPIC_BASE_URL  default https://api.anthropic.com
 package main
 
@@ -53,6 +54,7 @@ type server struct {
 	staticDir  string
 	accessCode string
 	dailyLimit int
+	perMinute  int
 
 	mu    sync.Mutex
 	day   string
@@ -95,7 +97,7 @@ func (s *server) auth(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// allowIP caps requests per address: 40 a minute.
+// allowIP caps requests per address (PER_IP_PER_MINUTE, default 40).
 func (s *server) allowIP(ip string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -107,7 +109,7 @@ func (s *server) allowIP(ip string) error {
 			keep = append(keep, t)
 		}
 	}
-	if len(keep) >= 40 {
+	if len(keep) >= s.perMinute {
 		s.perIP[ip] = keep
 		return errors.New("slow down: too many requests this minute")
 	}
@@ -319,8 +321,10 @@ func staticHandler(dir string) http.Handler {
 func newServer(ctx context.Context) (*server, error) {
 	limit := 3000
 	fmt.Sscanf(env("DAILY_REQUEST_LIMIT", "3000"), "%d", &limit)
+	perMinute := 40
+	fmt.Sscanf(env("PER_IP_PER_MINUTE", "40"), "%d", &perMinute)
 	s := &server{content: game.LoadContent(), staticDir: env("STATIC_DIR", "./dist"), accessCode: os.Getenv("ACCESS_CODE"),
-		dailyLimit: limit, perIP: map[string][]time.Time{}, locks: map[string]*gameLock{}}
+		dailyLimit: limit, perMinute: perMinute, perIP: map[string][]time.Time{}, locks: map[string]*gameLock{}}
 	if url := os.Getenv("DATABASE_URL"); url != "" {
 		pg, err := newPGStore(ctx, url)
 		if err != nil {
