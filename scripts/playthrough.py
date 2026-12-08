@@ -84,6 +84,23 @@ with sync_playwright() as p:
     page.click(".tab:has-text('HQ')")
     page.wait_for_timeout(300)
     shot(page, "11-cables")
+    # Smallest phones (320px): nothing may scroll sideways, and Peg's reply box must be on screen.
+    small = b.new_context(viewport={"width": 320, "height": 568}, device_scale_factor=2, is_mobile=True, has_touch=True).new_page()
+    small.on("pageerror", lambda e: errors.append(str(e)))
+    small.goto(URL)
+    small.wait_for_selector(".title")
+    small.click("button:has-text('Begin')")
+    idle(small)
+    for tab in ["Peg", "Town", "Calendar", "Files", "HQ"]:
+        small.click(f".tab:has-text('{tab}')")
+        small.wait_for_timeout(200)
+        if small.evaluate("document.documentElement.scrollWidth") > 320:
+            errors.append(f"320px: {tab} scrolls sideways")
+        if tab == "Peg":
+            box = small.locator(".composer textarea").bounding_box()
+            if not box or box["y"] + box["height"] > 568:
+                errors.append("320px: Peg's reply box is off screen")
+            shot(small, "12-small-peg")
     b.close()
 
 if errors:

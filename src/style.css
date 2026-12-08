@@ -213,3 +213,30 @@ textarea:focus, input:focus { outline: 2px solid var(--amber); }
 .brief-sec p { margin: 4px 0; line-height: 1.4; }
 .brief-sec.typed p { font-family: var(--type); font-size: .88rem; }
 .brief-sec.warn p { font-style: italic; color: #7a1f1f; }
+
+/* ---------- mobile pass ---------- */
+:root { --safe-t: env(safe-area-inset-top, 0px); }
+html { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+button, .place, .person, .fileitem, .tab { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+textarea, input { font-size: 16px; } /* 16px or more keeps iOS from zooming on focus */
+.ghost.small, .small.ghost { min-height: 38px; }
+.topbar { padding-top: calc(10px + var(--safe-t)); }
+.convo-head { padding-top: calc(10px + var(--safe-t)); }
+.title { padding-top: calc(36px + var(--safe-t)); }
+.title .water { font-size: clamp(1.7rem, 10.5vw, 2.6rem); }
+.title .dept { letter-spacing: clamp(.25em, 2vw, .5em); }
+.topbar .date { font-size: clamp(.88rem, 4.2vw, 1rem); }
+/* Peg's chat: the page is exactly one screen; only the transcript scrolls. */
+#app.fill { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+#app.fill .main.chat { flex: 1; min-height: 0; height: auto; display: flex; flex-direction: column; padding-bottom: calc(58px + var(--safe-b)); }
+#app.fill .main.chat .transcript { flex: 1 1 auto; min-height: 0; }
+/* While typing, the keyboard takes the bottom of the screen: hide the tab bar. */
+body.kb .tabs { display: none; }
+body.kb #app.fill .main.chat { padding-bottom: 8px; }
+@media (max-width: 360px) {
+  body { font-size: 16px; }
+  .tab { font-size: .72rem; letter-spacing: .04em; }
+  .main { padding-left: 12px; padding-right: 12px; }
+  .people { grid-template-columns: repeat(2, 1fr); }
+  .places { gap: 8px; }
+}

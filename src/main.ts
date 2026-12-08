@@ -152,6 +152,7 @@ function scrollDown(el: HTMLElement) {
 
 function render() {
   app.replaceChildren();
+  app.classList.toggle("fill", !!view && tab === "desk" && !view.interrogation && !view.over && !(talkingTo && view.scene));
   if (!view) return title();
   if (view.interrogation) return interrogation(view);
   if (view.over) return ending(view);
@@ -489,5 +490,8 @@ function ending(v: View) {
 }
 
 startSnow(document.getElementById("snow") as HTMLCanvasElement);
+// On phones the keyboard covers the bottom of the screen; hide the tab bar while typing.
+document.addEventListener("focusin", (e) => { if ((e.target as HTMLElement).matches("textarea, input")) document.body.classList.add("kb"); });
+document.addEventListener("focusout", () => document.body.classList.remove("kb"));
 if (gameId) load();
 else render();
