@@ -1,4 +1,4 @@
-"""Walk every screen at phone sizes and report text or controls that overlap.
+"""Walk every screen at phone, tablet and desktop sizes and report text or controls that overlap.
 
     python3 scripts/overlaps.py http://localhost:8090/   (offline server is fine)
 
@@ -51,8 +51,10 @@ FIND = r"""
   const tabs = document.querySelector('.tabs'), main = document.querySelector('.main');
   if (tabs && main) {
     const t = tabs.getBoundingClientRect(), m = main.getBoundingClientRect();
-    if (m.bottom > t.top + 1) out.push('the scrolling area runs under the tab bar');
-    if (Math.abs(t.bottom - innerHeight) > 1) out.push('the tab bar is not at the bottom of the screen');
+    if (t.width >= t.height && m.bottom > t.top + 1) out.push('the scrolling area runs under the tab bar');
+    const side = t.height > t.width; // desktop: the tabs are a sidebar
+    if (!side && Math.abs(t.bottom - innerHeight) > 1) out.push('the tab bar is not at the bottom of the screen');
+    if (side && (t.right > m.left + 1)) out.push('the sidebar runs into the content');
   }
   if (document.documentElement.scrollWidth > innerWidth) out.push('page scrolls sideways');
   return [...new Set(out)];
@@ -76,8 +78,9 @@ def act(gid, **a):
 problems = 0
 with sync_playwright() as p:
     b = p.chromium.launch()
-    for w, h in [(390, 844), (320, 568)]:
-        ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    for w, h in [(390, 844), (320, 568), (820, 1180), (1366, 820)]:
+        phone = w < 700
+        ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2 if phone else 1, is_mobile=phone, has_touch=phone)
         pg = ctx.new_page()
 
         def check(label):

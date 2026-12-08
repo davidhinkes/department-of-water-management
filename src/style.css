@@ -382,3 +382,58 @@ textarea::placeholder, input::placeholder { font-style: italic; }
 .seg { flex: 1; padding: 10px 8px; font-family: var(--sc); font-weight: 600; font-size: 1.02rem; letter-spacing: .05em; color: var(--frost); min-height: 44px; }
 .seg.on { background: var(--amber); color: var(--ink); }
 .open-invite { border-left-color: var(--frost); opacity: .92; }
+
+/* =====================================================================
+   Bigger screens. Phones keep the single column above; nothing changes
+   below 760px. Tablets get a wider column and roomier grids; desktops
+   get the tabs as a sidebar beside the content.
+   ===================================================================== */
+@media (hover: hover) {
+  .place:hover, .fileitem:hover, .found:hover, .person:hover .portrait, .card.event-now:hover { filter: brightness(1.08); }
+  .tab:hover, .seg:hover { color: var(--amber-soft); }
+  .ghost:hover { border-color: var(--amber); color: var(--amber); }
+  .primary:hover, .send:hover { filter: brightness(1.06); }
+}
+
+@media (min-width: 760px) {
+  #app { max-width: 760px; }
+  .main { padding-left: 24px; padding-right: 24px; }
+  .places { grid-template-columns: repeat(3, 1fr); }
+  .place:last-child:nth-child(odd) { grid-column: auto; }
+  .people { grid-template-columns: repeat(4, 1fr); }
+  .filelist { display: grid; grid-template-columns: 1fr 1fr; }
+  .foundlist { grid-template-columns: 1fr 1fr; }
+  .brief { align-items: center; }
+  .title-actions { max-width: 360px; }
+  .convo .transcript, .convo .composer { padding-left: max(14px, calc((100% - 680px) / 2)); padding-right: max(14px, calc((100% - 680px) / 2)); }
+  .line { max-width: 680px; }
+}
+
+@media (min-width: 1100px) {
+  #app { max-width: 1180px; }
+  #app.game {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "top top" "tabs main";
+  }
+  #app.game .topbar { grid-area: top; padding-left: 24px; padding-right: 24px; }
+  #app.game .main { grid-area: main; padding: 22px 40px 32px; }
+  #app.game .main > * { max-width: 860px; margin-left: auto; margin-right: auto; }
+  #app.game .main.chat > * { width: 100%; }
+  #app.game .tabs {
+    grid-area: tabs; flex-direction: column; justify-content: flex-start; gap: 2px;
+    border-top: 0; border-right: 1px solid var(--night-3); padding: 18px 10px; background: rgba(11,22,34,.6);
+  }
+  #app.game .tab { flex: none; text-align: left; padding: 12px 16px; font-size: 1.15rem; border-radius: 3px; }
+  #app.game .tab.on { background: rgba(232,163,61,.1); }
+  #app.game .tab.on::before { top: 8px; bottom: 8px; left: 0; right: auto; width: 3px; height: auto; border-radius: 0 3px 3px 0; }
+  .places { grid-template-columns: repeat(3, 1fr); }
+  .people { grid-template-columns: repeat(5, 1fr); }
+  .filelist { grid-template-columns: repeat(3, 1fr); }
+  .scene-head h2 { font-size: 2.4rem; }
+  .convo { max-width: 900px; margin: 0 auto; border-left: 1px solid var(--night-3); border-right: 1px solid var(--night-3); background: rgba(11,22,34,.5); }
+}
+.title h1 { gap: 10px; }
+.title .water { line-height: 1; margin-top: 0; }
+@media (hover: hover) { .seg.on:hover, .tab.on:hover { color: inherit; } .seg.on:hover { color: var(--ink); } }

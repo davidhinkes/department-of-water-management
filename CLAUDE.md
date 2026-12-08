@@ -62,6 +62,8 @@ per interrogation answer, and an occasional memory summary when leaving a scene.
 
 - Model text reaches the page only through `textContent` (the `h()` helper). `html` is only
   for our own SVG.
+- Screens: phones are the main target; at 760px+ the column widens and grids gain columns, and at
+  1100px+ the tabs become a left sidebar. `scripts/overlaps.py` checks 320, 390, 820 and 1366px.
 - Layout: game screens are one screen-tall column (top bar, scrolling middle, tab bar). No
   `position: fixed` bars and no absolutely positioned decorations over text (L8).
 - Audience: adults, PG-13 to R (see docs/design.md, "Audience and tone").
