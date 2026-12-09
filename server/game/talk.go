@@ -36,37 +36,22 @@ func (t *Tx) Talk(ctx context.Context, id, text string) error {
 	return nil
 }
 
-// callNPC asks for a character's reply and holds it to the room. If the reply puts someone in
-// the room who isn't there (L13), it's thrown away and asked for once more with a correction;
-// if it still does, the sentences that mention them are cut.
+// callNPC asks for a character's reply. If the reply places someone in the room who isn't
+// there, it's recorded (GhostFlagged) so it can be counted; the root causes are fixed in the
+// prompt (L13), so this is an alarm, not a retry.
 func (t *Tx) callNPC(ctx context.Context, id, pitchOutcome string) (npcReply, error) {
-	req := npcRequest(t, id, pitchOutcome)
 	var r npcReply
-	for try := 0; ; try++ {
-		out, err := t.AI.Call(ctx, req)
-		if err != nil {
-			return r, err
-		}
-		r = npcReply{}
-		if err := json.Unmarshal(out, &r); err != nil {
-			return r, fmt.Errorf("npc reply: %w", err)
-		}
-		ghosts := t.ghosts(id, r)
-		if len(ghosts) == 0 {
-			return r, nil
-		}
-		t.emit("GhostFlagged", GhostFlagged{Char: id, Ghosts: ghosts, Draft: truncate(r.Reply, 600)})
-		if try == 1 {
-			r.Reply = cutMentions(t, r.Reply, ghosts)
-			return r, nil
-		}
-		var names []string
-		for _, g := range ghosts {
-			names = append(names, t.C.Char(g).Name)
-		}
-		req.Prompt += fmt.Sprintf("\n\nCORRECTION: your last attempt said %s %s here. That's wrong: they are not in the room, and the room list is complete. Write the reply again. You may mention them only as someone who isn't here.\n",
-			strings.Join(names, " and "), map[bool]string{true: "was", false: "were"}[len(names) == 1])
+	out, err := t.AI.Call(ctx, npcRequest(t, id, pitchOutcome))
+	if err != nil {
+		return r, err
 	}
+	if err := json.Unmarshal(out, &r); err != nil {
+		return r, fmt.Errorf("npc reply: %w", err)
+	}
+	if ghosts := t.ghosts(id, r); len(ghosts) > 0 {
+		t.emit("GhostFlagged", GhostFlagged{Char: id, Ghosts: ghosts, Draft: truncate(r.Reply, 600)})
+	}
+	return r, nil
 }
 
 // ghosts are people a reply places in the room who aren't there.
@@ -98,26 +83,6 @@ func (t *Tx) refersTo(ref, speaker string) []string {
 	}
 	return out
 }
-
-// cutMentions drops the sentences of a reply that mention any of the given people.
-func cutMentions(t *Tx, reply string, who []string) string {
-	parts := sentenceRe.FindAllString(reply, -1)
-	var keep []string
-	for _, p := range parts {
-		bad := false
-		for _, w := range who {
-			if hasStr(t.refersTo(p, ""), w) {
-				bad = true
-			}
-		}
-		if !bad {
-			keep = append(keep, strings.TrimSpace(p))
-		}
-	}
-	return strings.Join(keep, " ")
-}
-
-var sentenceRe = regexp.MustCompile(`[^.!?]+[.!?]*\)?`)
 
 // applyReply turns a character's structured reply into events. Anything the engine didn't
 // authorize (facts they don't hold or haven't earned, oversized trust swings) is dropped.

@@ -161,8 +161,8 @@ Five records keep the social world consistent, and a character only ever sees th
    when you come back. They know nothing about where those people go otherwise, unless it was
    established in conversation. Anyone not in the room is marked "not here now".
 4b. **The room is checked:** every reply also lists who it says is in the room (`here_now`).
-   If that names anyone who isn't there, the engine discards the line and asks once more with
-   a correction; if it happens again, the sentences mentioning them are cut (L13).
+   If that names anyone who isn't there, the engine records a `GhostFlagged` event, an alarm
+   to count, not a retry: the prompt is built so this doesn't happen (L13).
 5. **Each person's own record:** claims (lies included), rumors about the attaché, what they've
    seen him do, and memory of earlier conversations.
 

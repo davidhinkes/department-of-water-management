@@ -261,73 +261,57 @@ func TestCanonRejectsEspionageAndCapsProposals(t *testing.T) {
 	}
 }
 
-// L13: the bartender, alone at the Torni, said Volkov and Bill were at the far end. They
-// were somewhere else. A reply that puts someone in the room who isn't there is redone.
-type ghostAI struct {
-	calls   *int
-	prompts *[]string
-}
+// L13: the bartender, alone at the Torni, said Volkov and Bill were at the far end. The
+// prompt fixes stopped it (10 of 10 invented with the old prompt, 0 of 10 with the new); a
+// reply that still does it is flagged so we hear about it.
+type ghostAI struct{}
 
-func (g ghostAI) Call(ctx context.Context, r Request) (json.RawMessage, error) {
+func (ghostAI) Call(ctx context.Context, r Request) (json.RawMessage, error) {
 	if r.Role != "npc" {
 		return MockAI{}.Call(ctx, r)
 	}
-	*g.calls++
-	*g.prompts = append(*g.prompts, r.Prompt)
-	if *g.calls == 1 {
-		return json.Marshal(npcReply{Reply: "Arkady's at the far end with his whisky, and Bill in the plaid jacket is making friends.", HereNow: []string{"Arkady", "Bill in the plaid jacket"}})
-	}
-	return json.Marshal(npcReply{Reply: "Quiet tonight. Just me and a few strangers.", HereNow: []string{}})
+	return json.Marshal(npcReply{Reply: "Arkady's at the far end with his whisky.", HereNow: []string{"Arkady", "Bill in the plaid jacket"}})
 }
 
-func TestNobodyIsImaginedIntoTheRoom(t *testing.T) {
+func flagged(h *harness) []GhostFlagged {
+	var out []GhostFlagged
+	for _, e := range h.log {
+		if e.Type == "GhostFlagged" {
+			var g GhostFlagged
+			json.Unmarshal(e.Data, &g)
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+func TestGhostsInTheRoomAreFlagged(t *testing.T) {
 	h := newHarness(t)
 	scene(h, "place", "torni", "Hotel Torni bar", "salo")
-	calls, prompts := 0, []string{}
-	h.ai = ghostAI{&calls, &prompts}
+	h.ai = ghostAI{}
 	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Who is here?") })
-	if calls != 2 {
-		t.Fatalf("the reply placing Volkov and Harmon in the bar should be redone once; calls = %d", calls)
-	}
-	if !strings.Contains(prompts[1], "Arkady Volkov and Bill Harmon were here. That's wrong") {
-		t.Fatalf("the retry should say who isn't here; got:\n%s", prompts[1][len(prompts[1])-300:])
-	}
-	s := h.state()
-	lines := s.Chars["salo"].Lines
-	if got := lines[len(lines)-1].Text; strings.Contains(got, "Arkady") {
-		t.Fatalf("the ghost line was saved: %q", got)
+	g := flagged(h)
+	if len(g) != 1 || fmt.Sprint(g[0].Ghosts) != "[volkov harmon]" {
+		t.Fatalf("Volkov and Harmon aren't here and should be flagged; got %+v", g)
 	}
 }
 
-type stubbornAI struct{}
-
-func (stubbornAI) Call(ctx context.Context, r Request) (json.RawMessage, error) {
-	if r.Role != "npc" {
-		return MockAI{}.Call(ctx, r)
+func TestPeopleInTheRoomAreNotFlagged(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "salo", "volkov", "harmon")
+	h.ai = ghostAI{}
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Who is here?") })
+	if g := flagged(h); len(g) != 0 {
+		t.Fatalf("they really are here: %+v", g)
 	}
-	return json.Marshal(npcReply{Reply: "(He nods down the bar.) Arkady Volkov is at the far end. What'll it be?", HereNow: []string{"Arkady Volkov"}})
 }
 
-func TestAGhostThatWontLeaveIsCut(t *testing.T) {
+func TestTheEmptyRoomIsSaidPlainly(t *testing.T) {
 	h := newHarness(t)
 	scene(h, "place", "torni", "Hotel Torni bar", "salo")
-	h.ai = stubbornAI{}
-	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Who is here?") })
-	lines := h.state().Chars["salo"].Lines
-	got := lines[len(lines)-1].Text
-	if strings.Contains(got, "Arkady") || !strings.Contains(got, "What'll it be?") {
-		t.Fatalf("sentences about the absent man should be cut, the rest kept: %q", got)
-	}
-}
-
-func TestPeopleInTheRoomAreFine(t *testing.T) {
-	h := newHarness(t)
-	scene(h, "place", "torni", "Hotel Torni bar", "salo", "volkov")
-	h.ai = stubbornAI{}
-	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Who is here?") })
-	lines := h.state().Chars["salo"].Lines
-	if got := lines[len(lines)-1].Text; !strings.Contains(got, "Arkady Volkov is at the far end") {
-		t.Fatalf("Volkov really is here; the line should stand: %q", got)
+	p := promptAfter(h, "salo", "Who is here?")
+	if !strings.Contains(p, "NOBODY ELSE") || !strings.Contains(p, "(not here now)") {
+		t.Fatal("an empty room must be stated plainly, and absent people marked as not here")
 	}
 }
 

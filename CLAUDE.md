@@ -26,10 +26,12 @@ A character can reveal only facts it holds and has been trusted enough to share
 - Three layers of knowledge: the truth (engine only), what each character knows and has
   claimed, and what the player knows (`BuildView`). The client only ever gets the View.
 - Whereabouts are rolled lazily when the player arrives somewhere, then frozen.
-- Who is in a room is engine-owned: every reply declares `here_now`, and anyone absent gets the
-  line redone (L13). Characters know others' habits only at places they're fixtures at.
-- `GET /api/admin/recent?hours=N` (bearer `ADMIN_TOKEN`, set on Railway) returns recent games'
-  event logs for investigating bugs.
+- Who is in a room is engine-owned: every reply declares `here_now`, and anyone absent is
+  recorded as `GhostFlagged` (an alarm, not a retry; fix causes in the prompt, L13). Characters
+  know others' habits only at places they're fixtures at.
+- Admin (bearer `ADMIN_TOKEN`, set on Railway; 404 otherwise): `GET /api/admin/recent?hours=N`
+  returns recent games' event logs; `POST /api/admin/call` sends one `game.Request` to the model,
+  for measuring a prompt change against real Haiku (`scripts/prompt_eval.py`).
 - Characters' internal ids are surnames; the client sees opaque per-game handles (`Handle`) so
   a stranger's id never gives away who they are. Test: `TestViewHidesTheTruth`.
 

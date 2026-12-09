@@ -195,8 +195,8 @@ type (
 		Char  string `json:"char"`
 		Level int    `json:"level"`
 	}
-	// GhostFlagged records a character's draft reply that placed people in the room who
-	// weren't there (L13). It changes nothing in the game; it's there to be counted.
+	// GhostFlagged records a reply that placed people in the room who weren't there (L13).
+	// It changes nothing in the game; it's an alarm, read via /api/admin/recent.
 	GhostFlagged struct {
 		Char   string   `json:"char"`
 		Ghosts []string `json:"ghosts"`

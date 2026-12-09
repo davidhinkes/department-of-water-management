@@ -19,7 +19,7 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L10 | The bartender promised a woman who doesn't exist | test `TestIntroductionsAreRealAndOnlyToPeopleTheyKnow` |
 | L11 | Event summaries leaked internal ids | test `TestRandomPlayKeepsInvariants` |
 | L12 | The message box lost focus after every line | `scripts/keyboard_chat.py` |
-| L13 | The bartender filled an empty bar with regulars who were elsewhere | tests `TestNobodyIsImaginedIntoTheRoom`, `TestAGhostThatWontLeaveIsCut`, `TestRegularsAreKnownWhereYouWork` |
+| L13 | The bartender filled an empty bar with regulars who were elsewhere | tests `TestGhostsInTheRoomAreFlagged`, `TestTheEmptyRoomIsSaidPlainly`, `TestRegularsAreKnownWhereYouWork`; prompt eval 10/10 → 0/10 |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -118,9 +118,18 @@ far end and Bill was making friends. Both were elsewhere; the player had just me
 the ice rink. The next night he repeated it ("same as last night"), because his own lie was now
 in the transcript. His prompt said the room list was complete, but his personality ("knows
 every regular") and his notes on Volkov's bar habits won out, and nothing checked. Prompt rules
-aren't enforcement: the engine owns who's in the room. Now every reply declares who it places
-in the room (`here_now`), and the engine rejects anyone absent (one retry, then cut). Absent
-people are labelled "not here now", an empty room is said plainly, and characters get real
-habits for the places they're fixtures at, so "Bill's usually in on weekday evenings" is true
-and talking about absent people doesn't need inventing. Background extras get no names (the
-waitress's "ask for Lasse"). Found by reading real game logs via `GET /api/admin/recent`.
+aren't enough on their own, but the fix is the root cause, not a retry loop:
+
+- *He had nothing true to say.* Asked who's in, a bartender lists regulars; he had notes on
+  Volkov's habits but no idea when anyone comes, so the model improvised. Now characters who
+  are fixtures at a place get the real habits of people there, from the same routines that
+  roll whereabouts ("Bill, weekday evenings, often"), and nothing about where else they go.
+- *The empty room was easy to miss:* one soft line, outweighed by a list of people he knows.
+  Now an empty room says "NOBODY ELSE" and everyone absent is marked "(not here now)".
+- Background extras get no names (the waitress's "ask for Lasse").
+
+Measured on Haiku with last night's exact scene, ten tries each: the old prompt invented
+people 10 times out of 10, the new one 0 out of 10 (one reply used the real habits: "you'll
+get a better crowd Friday"). The engine still checks: every reply declares who it places in
+the room (`here_now`), and anyone absent is recorded as a `GhostFlagged` event, an alarm we
+can count, without retrying. Found by reading real game logs via `GET /api/admin/recent`.
