@@ -154,6 +154,15 @@ Five records keep the social world consistent, and a character only ever sees th
    night along ties (`DetailSpread`, 12% per tie per night), so knowledge travels by gossip.
 4. **Where everyone actually was:** frozen per slot. A character knows where someone was only
    if they were in the same place at the same time.
+4a. **Who comes to your places (habits):** a character who is a fixture somewhere (routine
+   odds 50% or more; the bartender at the Torni, the waitress at Ekberg) knows the habits of
+   anyone whose routine overlaps theirs there: "Bill, weekday evenings, often". It's read
+   straight from the routines that roll whereabouts, so what they say matches who you'll find
+   when you come back. They know nothing about where those people go otherwise, unless it was
+   established in conversation. Anyone not in the room is marked "not here now".
+4b. **The room is checked:** every reply also lists who it says is in the room (`here_now`).
+   If that names anyone who isn't there, the engine discards the line and asks once more with
+   a correction; if it happens again, the sentences mentioning them are cut (L13).
 5. **Each person's own record:** claims (lies included), rumors about the attaché, what they've
    seen him do, and memory of earlier conversations.
 

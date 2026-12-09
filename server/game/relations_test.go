@@ -260,3 +260,94 @@ func TestCanonRejectsEspionageAndCapsProposals(t *testing.T) {
 		t.Fatalf("at most two new details per line, got %d", n)
 	}
 }
+
+// L13: the bartender, alone at the Torni, said Volkov and Bill were at the far end. They
+// were somewhere else. A reply that puts someone in the room who isn't there is redone.
+type ghostAI struct {
+	calls   *int
+	prompts *[]string
+}
+
+func (g ghostAI) Call(ctx context.Context, r Request) (json.RawMessage, error) {
+	if r.Role != "npc" {
+		return MockAI{}.Call(ctx, r)
+	}
+	*g.calls++
+	*g.prompts = append(*g.prompts, r.Prompt)
+	if *g.calls == 1 {
+		return json.Marshal(npcReply{Reply: "Arkady's at the far end with his whisky, and Bill in the plaid jacket is making friends.", HereNow: []string{"Arkady", "Bill in the plaid jacket"}})
+	}
+	return json.Marshal(npcReply{Reply: "Quiet tonight. Just me and a few strangers.", HereNow: []string{}})
+}
+
+func TestNobodyIsImaginedIntoTheRoom(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "salo")
+	calls, prompts := 0, []string{}
+	h.ai = ghostAI{&calls, &prompts}
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Who is here?") })
+	if calls != 2 {
+		t.Fatalf("the reply placing Volkov and Harmon in the bar should be redone once; calls = %d", calls)
+	}
+	if !strings.Contains(prompts[1], "Arkady Volkov and Bill Harmon were here. That's wrong") {
+		t.Fatalf("the retry should say who isn't here; got:\n%s", prompts[1][len(prompts[1])-300:])
+	}
+	s := h.state()
+	lines := s.Chars["salo"].Lines
+	if got := lines[len(lines)-1].Text; strings.Contains(got, "Arkady") {
+		t.Fatalf("the ghost line was saved: %q", got)
+	}
+}
+
+type stubbornAI struct{}
+
+func (stubbornAI) Call(ctx context.Context, r Request) (json.RawMessage, error) {
+	if r.Role != "npc" {
+		return MockAI{}.Call(ctx, r)
+	}
+	return json.Marshal(npcReply{Reply: "(He nods down the bar.) Arkady Volkov is at the far end. What'll it be?", HereNow: []string{"Arkady Volkov"}})
+}
+
+func TestAGhostThatWontLeaveIsCut(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "salo")
+	h.ai = stubbornAI{}
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Who is here?") })
+	lines := h.state().Chars["salo"].Lines
+	got := lines[len(lines)-1].Text
+	if strings.Contains(got, "Arkady") || !strings.Contains(got, "What'll it be?") {
+		t.Fatalf("sentences about the absent man should be cut, the rest kept: %q", got)
+	}
+}
+
+func TestPeopleInTheRoomAreFine(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "salo", "volkov")
+	h.ai = stubbornAI{}
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Who is here?") })
+	lines := h.state().Chars["salo"].Lines
+	if got := lines[len(lines)-1].Text; !strings.Contains(got, "Arkady Volkov is at the far end") {
+		t.Fatalf("Volkov really is here; the line should stand: %q", got)
+	}
+}
+
+// Characters know who comes to the places they're at themselves, and when, and nothing else.
+func TestRegularsAreKnownWhereYouWork(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "salo")
+	p := promptAfter(h, "salo", "Who usually comes in?")
+	if !strings.Contains(p, "WHO COMES TO YOUR PLACES") || !strings.Contains(p, "Bill Harmon, the loud American in the plaid jacket: Hotel Torni bar, weekdays in the evenings (often)") {
+		t.Fatalf("the bartender should know Bill's evenings at the Torni; prompt:\n%s", p)
+	}
+	if strings.Contains(p, "Bill Harmon, the loud American in the plaid jacket: Your office") {
+		t.Fatal("the bartender can't know where else Bill goes")
+	}
+	scene(h, "place", "ekberg", "Café Ekberg", "koski")
+	p = promptAfter(h, "koski", "Who usually comes in?")
+	if strings.Contains(p, "Torni") && strings.Contains(p, "WHO COMES TO YOUR PLACES") && strings.Contains(p[strings.Index(p, "WHO COMES TO YOUR PLACES"):], "Torni") {
+		t.Fatal("the waitress knows the café crowd, not the bar's")
+	}
+	if !strings.Contains(p, "not here now") {
+		t.Fatal("people she knows who aren't in the café should be marked as not here")
+	}
+}

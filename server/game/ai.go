@@ -42,6 +42,7 @@ type npcReply struct {
 	Introduce  *struct {
 		Who string `json:"who"`
 	} `json:"introduce"`
+	HereNow []string `json:"here_now"`
 }
 
 type newDetail struct {
@@ -177,6 +178,7 @@ HOW TO FILL THE RESPOND TOOL
 - cover_slip: 0 normally; 1 if the attaché seemed vague about water when it mattered; 2 if he plainly knows nothing about his supposed field.
 - new_details: when your reply just invented something new and specific that isn't already established (a sister in Tampere, a summer cottage, an old feud, a war story), list it so it stays true from now on. about: "self", or the person as they appear in your lists. text: one plain sentence in the third person. Only things you said truthfully; lies go in claims. Never espionage secrets. At most two; usually none.
 - introduce: only when your reply introduces the attaché to someone in the room whose name you know. who: that person, as listed. Leave it out otherwise. You can't introduce, promise or bring anyone who isn't in the room.
+- here_now: everyone your reply says or implies is in the room right now, as you named or described them (not the attaché, not yourself, not nameless staff or strangers). Usually empty. Only people on the room list may be in it.
 - pitch: made=true only if the attaché explicitly asks you to secretly work for him, pass him information, or offers money or help in exchange for secrets. lever: the appeal he used (money, ideology, friendship, ego, pressure).
 `)
 	var u strings.Builder
@@ -192,6 +194,7 @@ HOW TO FILL THE RESPOND TOOL
 		u.WriteString("\nESTABLISHED TRUTHS ABOUT YOU (from earlier in the game; never contradict them):\n- " + strings.Join(ds, "\n- ") + "\n")
 	}
 	u.WriteString(othersKnown(t, id))
+	u.WriteString(regulars(t, id))
 	u.WriteString(askedAbout(t, id))
 	if by := cs.IntroducedBy; by != "" {
 		fmt.Fprintf(&u, "\n%s introduced you to the attaché, so he knows your name.\n", t.C.Char(by).Name)
@@ -271,7 +274,8 @@ HOW TO FILL THE RESPOND TOOL
 		"pitch":       obj(map[string]any{"made": map[string]any{"type": "boolean"}, "lever": map[string]any{"type": "string", "enum": []any{"money", "ideology", "friendship", "ego", "pressure", "none"}}}, "made", "lever"),
 		"introduce":   obj(map[string]any{"who": str()}, "who"),
 		"new_details": map[string]any{"type": "array", "items": obj(map[string]any{"about": str(), "text": str()}, "about", "text")},
-	}, "reply", "told_name", "facts", "trust", "claims", "exposure", "cover_slip", "pitch")}
+		"here_now":    map[string]any{"type": "array", "items": str()},
+	}, "reply", "told_name", "facts", "trust", "claims", "exposure", "cover_slip", "pitch", "here_now")}
 }
 
 func obj(props map[string]any, required ...string) map[string]any {
@@ -508,9 +512,9 @@ func roomRoster(t *Tx, id string) string {
 		n++
 	}
 	if n == 0 {
-		b.WriteString("- nobody else you know; only staff and strangers in the background\n")
+		b.WriteString("- NOBODY ELSE. It's a quiet time: apart from the attaché there are only staff and strangers. If he asks who's here, say so.\n")
 	}
-	b.WriteString("Staff and anonymous strangers may be in the background, but never give them names or let them do anything that matters; if asked about someone not on this list, they're a stranger of no interest. Don't say that anyone else is here, has just left or is about to arrive. When you mention someone in the room, describe them the way the list does, so the attaché knows who you mean. Use a person's name only if the list gives it to you. The room is fixed: nobody new will arrive while the attaché is here, so never promise to introduce, fetch or point out anyone who isn't on this list. You may talk about people from your OTHER PEOPLE YOU KNOW list, but they aren't here and you can't produce them. Never invent anyone else.\n")
+	b.WriteString("Staff and anonymous strangers may be in the background, but never give them names (no \"ask for Lasse\"), and never let them do anything that matters; if asked about someone not on this list, they're a stranger of no interest. Don't say that anyone else is here, has just left or is about to arrive. You may talk about people who aren't here, but make it plain they aren't here. When you mention someone in the room, describe them the way the list does, so the attaché knows who you mean. Use a person's name only if the list gives it to you. The room is fixed: nobody new will arrive while the attaché is here, so never promise to introduce, fetch or point out anyone who isn't on this list. You may talk about people from your OTHER PEOPLE YOU KNOW list, but they aren't here and you can't produce them. Never invent anyone else.\n")
 	return b.String()
 }
 
@@ -532,12 +536,99 @@ func othersKnown(t *Tx, id string) string {
 		if ds := t.S.DetailsKnownBy(k.Who, id); len(ds) > 0 {
 			extra = " " + strings.Join(ds, " ")
 		}
-		fmt.Fprintf(&b, "- %s: %s%s\n", label, k.Believes, extra)
+		fmt.Fprintf(&b, "- %s (not here now): %s%s\n", label, k.Believes, extra)
 	}
 	if b.Len() == 0 {
 		return ""
 	}
-	return "\nOTHER PEOPLE YOU KNOW (your own knowledge and beliefs, which may be wrong; others may know more or less):\n" + b.String()
+	return "\nOTHER PEOPLE YOU KNOW, NONE OF WHOM IS HERE NOW (your own knowledge and beliefs, which may be wrong; others may know more or less):\n" + b.String()
+}
+
+// regulars is what this character has noticed about who comes to the places they're at
+// themselves, and when: the bartender knows Bill drops in on weekday evenings, because he's
+// there too. It comes straight from the routines that roll who's where, so what he says
+// matches who you'll find. He knows nothing about where they go otherwise.
+func regulars(t *Tx, id string) string {
+	me := t.C.Char(id)
+	var out []string
+	for _, mine := range me.Routine {
+		if mine.P < 0.5 || mine.Place == "office" {
+			continue // only places they're a fixture at; the attaché's office isn't theirs
+		}
+		for _, ch := range t.C.Characters {
+			if ch.ID == id {
+				continue
+			}
+			if t.S.Scene != nil && hasStr(t.S.Scene.Present, ch.ID) {
+				continue
+			}
+			for _, e := range ch.Routine {
+				if e.Place != mine.Place {
+					continue
+				}
+				slots, days := overlap(e.Slots, mine.Slots), overlap(e.Days, mine.Days)
+				if len(slots) == 0 || len(days) == 0 {
+					continue
+				}
+				label := ch.Descriptor
+				if k := t.knows(id, ch.ID); k != nil && k.Name {
+					label = ch.Name + ", " + ch.Descriptor
+				}
+				out = append(out, fmt.Sprintf("- %s: %s, %s %s (%s)", label, placeName(t, e.Place), dayWords(days), slotWords(slots), oftenWord(e.P)))
+			}
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return "\nWHO COMES TO YOUR PLACES (what you've noticed while you're there yourself; you don't know where they go otherwise, unless they've told you; none of them is here now unless on the room list):\n" + strings.Join(out, "\n") + "\n"
+}
+
+func overlap(a, b []int) []int {
+	var out []int
+	for _, x := range a {
+		if hasInt(b, x) {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+func oftenWord(p float64) string {
+	switch {
+	case p >= 0.7:
+		return "nearly always"
+	case p >= 0.4:
+		return "often"
+	case p >= 0.2:
+		return "sometimes"
+	}
+	return "now and then"
+}
+
+func dayWords(days []int) string {
+	names := []string{"Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"}
+	switch fmt.Sprint(days) {
+	case "[0 1 2 3 4 5 6]":
+		return "days"
+	case "[0 1 2 3 4]":
+		return "weekdays"
+	case "[5 6]":
+		return "weekends"
+	}
+	var w []string
+	for _, d := range days {
+		w = append(w, names[d])
+	}
+	return strings.Join(w, ", ")
+}
+
+func slotWords(slots []int) string {
+	var w []string
+	for _, s := range slots {
+		w = append(w, SlotNames[s]+"s")
+	}
+	return "in the " + strings.Join(w, " and ")
 }
 
 // sightings is what this character has personally seen the attaché do: who they saw him
