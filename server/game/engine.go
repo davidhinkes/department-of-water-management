@@ -298,6 +298,10 @@ func (t *Tx) Attend(planID string) error {
 				continue
 			}
 			odds := 0.45 + 0.12*float64(c.Trust)
+			// Someone who told you to your face they'll come nearly always does (#3).
+			if coming, ok := p.Answers[id]; ok {
+				odds = map[bool]float64{true: 0.92, false: 0}[coming]
+			}
 			if _, settled := t.S.Where[whereKey(id, p.Day, p.Slot)]; !settled {
 				if t.roll("accept "+id, odds) {
 					t.emit("WhereaboutsRolled", WhereaboutsRolled{Char: id, Day: p.Day, Slot: p.Slot, Place: "plan:" + p.ID})
@@ -327,8 +331,22 @@ func (t *Tx) Attend(planID string) error {
 		}
 	}
 	t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "done", Attendees: present})
+	// An invitee who doesn't come to a meeting sends word, unless they already told you (#3).
+	if kind == "meeting" {
+		for _, id := range p.Invitees {
+			if hasStr(present, id) || t.C.Char(id) == nil {
+				continue
+			}
+			if coming, ok := p.Answers[id]; ok && !coming {
+				continue
+			}
+			t.emit("PlanExcused", PlanExcused{Plan: p.ID, Char: id})
+			t.emit("AssistantSaid", AssistantSaid{Speaker: "peg", Text: fmt.Sprintf("Message for you: %s was held up and can't make %s. Apologies, no reason given. I'd take it with a grain of salt.", DisplayName(t.C, t.S, id), p.Title)})
+			t.notice = append(t.notice, fmt.Sprintf("%s sent apologies; Peg has the message.", DisplayName(t.C, t.S, id)))
+		}
+	}
 	if kind == "event" {
-		t.mingle(present, p.Title)
+		t.mingle(present, p.Title, p.Tags)
 	}
 	desc := p.Venue
 	if len(present) == 0 {
@@ -377,6 +395,12 @@ func (t *Tx) attendOdds(ch *Character, p *Plan) float64 {
 	}
 	if hasStr(p.Invitees, ch.ID) {
 		odds = 0.45 + 0.1*float64(c.Trust)
+		if coming, ok := p.Answers[ch.ID]; ok {
+			if !coming {
+				return 0
+			}
+			odds = math.Max(odds, 0.85)
+		}
 	} else if match > 0 && (!p.Discreet || hasStr(ch.Tags, "illicit") || hasStr(ch.Tags, "poker")) {
 		odds = 0.15 + 0.15*float64(match)
 	}

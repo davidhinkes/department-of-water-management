@@ -20,6 +20,11 @@ def focused(pg):
 
 
 def chat(pg, where, n=3):
+    # The tabs (the sidebar on a computer) stay visible in a chat, and the column keeps its
+    # width once lines arrive (issue #2).
+    if not pg.locator(".tabs").is_visible():
+        fail.append(f"{where}: the tabs disappeared")
+    width = pg.locator(".composer").bounding_box()["width"]
     pg.locator(".composer textarea").click()
     for i in range(n):
         pg.keyboard.type(f"Line {i} to {where}, typed without touching the mouse.")
@@ -36,6 +41,8 @@ def chat(pg, where, n=3):
     pg.wait_for_selector(".typing", state="detached", timeout=60_000)
     if pg.locator(".composer textarea").input_value() != " and more":
         fail.append(f"{where}: text typed while waiting was lost")
+    if abs(pg.locator(".composer").bounding_box()["width"] - width) > 2:
+        fail.append(f"{where}: the chat column changed width after lines arrived")
     mine = pg.locator(".line.mine").count()
     if mine < n + 1:
         fail.append(f"{where}: expected {n + 1} of your lines, saw {mine}")

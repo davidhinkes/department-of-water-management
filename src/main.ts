@@ -16,7 +16,7 @@ type Plan = {
 type Person = {
   id: string; label: string; look: Look; name?: string; descriptor: string; role?: string; file?: string[];
   learned?: string[]; details?: string[]; notes?: string[]; asset: boolean; met: boolean; lines: Line[]; mood?: string;
-  encounters: { when: string; where?: string; lines: number; name?: boolean; learned?: string[] }[];
+  encounters: { when: string; where?: string; lines: number; name?: boolean; learned?: string[]; asides?: string[] }[];
 };
 type View = {
   name: string; day: number; slot: number; when: string; date: string; week: number; weeks: number;
@@ -95,7 +95,8 @@ async function act(a: Record<string, string>, thinking = "", draftKey = "") {
     if (a.action !== "talk") for (const n of notes) toast(n);
   } catch (e) {
     pending = null;
-    if (draftKey && sent !== undefined && !drafts[draftKey]) {
+    // A refused destination is cleared, not put back (#4); a chat line is put back to resend.
+    if (draftKey && draftKey !== "where" && sent !== undefined && !drafts[draftKey]) {
       drafts[draftKey] = sent;
       if (composers[draftKey] && !composers[draftKey].value) composers[draftKey].value = sent;
     }
@@ -211,18 +212,21 @@ function render() {
 
 function draw() {
   // Game screens are one fixed-height column: top bar, scrolling middle, tab bar. Nothing floats.
-  if (root === app) app.classList.toggle("game", !!view && !view.over && !view.interrogation && !(talkingTo && view.scene));
+  if (root === app) app.classList.toggle("game", !!view && !view.over && !view.interrogation);
   if (!view) return title();
   if (view.interrogation) return interrogation(view);
   if (view.over) return ending(view);
-  if (talkingTo && view.scene?.present?.some((p) => p.id === talkingTo)) return conversation(view);
-  talkingTo = "";
+  // A conversation is a game screen like any other: the top bar and tabs (the sidebar on a
+  // computer) stay put around it (#2).
+  const talking = !!(talkingTo && view.scene?.present?.some((p) => p.id === talkingTo));
+  if (!talking) talkingTo = "";
 
   maybeBriefing(view);
   root.append(topbar(view));
-  const main = h("main", { class: "main", "data-tab": tab });
+  const main = h("main", { class: "main", "data-tab": talking ? "talk" : tab });
   root.append(main);
-  ({ town, desk, calendar, files, hq } as Record<string, (v: View, m: HTMLElement) => void>)[tab](view, main);
+  if (talking) conversation(view, main);
+  else ({ town, desk, calendar, files, hq } as Record<string, (v: View, m: HTMLElement) => void>)[tab](view, main);
   root.append(tabs(view));
 }
 
@@ -306,7 +310,7 @@ function tabs(v: View) {
   const pending = v.plans.filter((p) => p.now && (p.status === "confirmed" || p.status === "invited")).length;
   const proposed = v.plans.filter((p) => p.status === "proposed").length;
   const item = (id: typeof tab, label: string, badge = 0) =>
-    h("button", { class: "tab" + (tab === id ? " on" : ""), onclick: () => { tab = id; openFile = ""; render(); } }, label, badge ? h("span", { class: "badge" }, String(badge)) : null);
+    h("button", { class: "tab" + (tab === id ? " on" : ""), onclick: () => { tab = id; openFile = ""; talkingTo = ""; render(); } }, label, badge ? h("span", { class: "badge" }, String(badge)) : null);
   return h("nav", { class: "tabs" }, item("town", v.scene ? "Scene" : "Town", pending), item("desk", "Peg"), item("calendar", "Calendar", proposed), item("files", "Files"), item("hq", "HQ"));
 }
 
@@ -321,7 +325,7 @@ function town(v: View, m: HTMLElement) {
       h("p", {}, "Ask Peg to set up events and meetings. Other people's invitations appear on the calendar, and show up here when it's time to go."),
       h("button", { class: "ghost small", onclick: () => { localStorage.setItem("dwm.howto", "1"); render(); } }, "Got it")));
   }
-  m.append(h("h2", { class: "section" }, `Where to, this ${SLOTS[v.slot].toLowerCase()}?`));
+  m.append(h("h2", { class: "section" }, v.slot === 3 ? "Where to, tonight?" : `Where to, this ${SLOTS[v.slot].toLowerCase()}?`));
   const now = v.plans.filter((p) => p.now && (p.status === "confirmed" || p.status === "accepted"));
   const openNow = v.plans.filter((p) => p.now && p.status === "invited");
   const booked = now.find((p) => p.status === "confirmed");
@@ -416,7 +420,7 @@ function transcriptEl(lines: Line[], them: string) {
       box.append(h("div", { class: "sep" }, dayLabel(l.day, l.slot)));
       last = k;
     }
-    box.append(lineView(l, them));
+    box.append(l.speaker === "aside" ? h("p", { class: "aside" }, l.text) : lineView(l, them));
   }
   return box;
 }
@@ -427,7 +431,8 @@ function dayLabel(day: number, slot: number) {
   return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) + " · " + SLOTS[slot].toLowerCase();
 }
 
-function conversation(v: View) {
+function conversation(v: View, m: HTMLElement) {
+  m.classList.add("chat");
   const ref = v.scene!.present.find((p) => p.id === talkingTo)!;
   const person = v.people.find((p) => p.id === talkingTo);
   const lines = person?.lines || [];
@@ -435,15 +440,13 @@ function conversation(v: View) {
   if (!lines.length && !pending) box.append(h("p", { class: "empty" }, "You haven't spoken before."));
   if (lastNotices?.who === talkingTo) box.append(h("div", { class: "notices" }, ...lastNotices.items.map((n) => h("span", { class: "notice" }, n))));
   if (pending?.where === "talk") box.append(...typing(pending.text, ref.label));
-  root.append(
-    h("div", { class: "convo" },
-      h("header", { class: "convo-head" },
-        h("button", { class: "back", onclick: () => { talkingTo = ""; render(); } }, "←"),
-        svg(portrait(ref.look, 56, ref.label)),
-        h("div", {}, h("div", { class: "cname" }, ref.label), h("div", { class: "cwhere" }, v.scene!.name))),
-      box,
-      composer("talk:" + talkingTo, "Say something…", (text) => act({ action: "talk", char: talkingTo, text }, "", "talk:" + talkingTo)),
-    ),
+  m.append(
+    h("header", { class: "desk-head convo-head" },
+      h("button", { class: "back", onclick: () => { talkingTo = ""; render(); }, "aria-label": "Back to the room" }, "←"),
+      svg(portrait(ref.look, 56, ref.label)),
+      h("div", {}, h("div", { class: "cname" }, ref.label), h("div", { class: "cwhere" }, v.scene!.name))),
+    box,
+    composer("talk:" + talkingTo, "Say something…", (text) => act({ action: "talk", char: talkingTo, text }, "", "talk:" + talkingTo)),
   );
   scrollDown(box);
 }
@@ -471,7 +474,8 @@ function planCard(p: Plan) {
     h("div", { class: "card-body" }, p.venue),
     p.assessment ? h("div", { class: "assess" + (/front|KGB/.test(p.assessment) ? " warn" : "") }, p.assessment) : null,
     p.kind !== "invitation" ? h("div", { class: "chips" }, ...tags.map((t) => h("span", { class: "chip" }, t)), h("span", { class: "chip cost" }, "$" + p.cost)) : null,
-    p.attendee_names?.length ? h("div", { class: "card-body small" }, "Came: " + p.attendee_names.join(", ")) : null,
+    p.attendee_names?.length ? h("div", { class: "card-body small" }, "Came: " + p.attendee_names.join(", "))
+      : p.status === "done" && p.kind !== "invitation" ? h("div", { class: "card-body small" }, "Nobody came.") : null,
     p.talked_names?.length ? h("div", { class: "card-body small" }, "You talked to: " + p.talked_names.join(", ")) : null,
     ...(p.learned_texts || []).map((t) => h("div", { class: "learned-line" }, t)),
     p.status === "proposed" ? h("div", { class: "row" }, h("button", { class: "primary", onclick: () => act({ action: "confirm", plan: p.id }) }, "Confirm"), h("button", { class: "ghost", onclick: () => act({ action: "cancel", plan: p.id }) }, "Scrap it")) : null,
@@ -553,7 +557,8 @@ function fileView(p: Person, m: HTMLElement) {
         ...p.encounters.map((e) => h("div", { class: "encounter" },
           h("div", { class: "enc-when" }, e.when + (e.where ? " · " + e.where : "")),
           h("div", { class: "enc-what" }, `Spoke ${e.lines === 1 ? "briefly" : `at some length (${e.lines} exchanges)`}${e.name ? "; learned their name" : ""}.`),
-          ...(e.learned || []).map((t) => h("div", { class: "enc-learned" }, t))))) : null,
+          ...(e.learned || []).map((t) => h("div", { class: "enc-learned" }, t)),
+          ...(e.asides || []).map((t) => h("div", { class: "enc-aside" }, t))))) : null,
     ),
   );
 }

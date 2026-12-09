@@ -287,6 +287,16 @@
           "who": "salo",
           "name": true,
           "believes": "The Torni bartender."
+        },
+        {
+          "who": "nordstrom",
+          "name": true,
+          "believes": "Elsa Nordström, second secretary at the Swedish embassy. Clever, Western, at every reception; you trade pleasantries and watch each other."
+        },
+        {
+          "who": "aaltonen",
+          "name": true,
+          "believes": "Liisa Aaltonen, Helsingin Sanomat. Asks too many questions; occasionally useful."
         }
       ],
       "aliases": [
@@ -499,6 +509,11 @@
           "who": "salo",
           "name": true,
           "believes": "The Torni bartender. He knows about the card games."
+        },
+        {
+          "who": "kuznetsov",
+          "name": true,
+          "believes": "Dmitri Kuznetsov, a rising young diplomat at the embassy. Looks through you in the corridors."
         }
       ],
       "aliases": [
@@ -1274,6 +1289,11 @@
           "who": "volkov",
           "name": true,
           "believes": "Arkady, a generous guest. Trade counselor, he says."
+        },
+        {
+          "who": "harmon",
+          "name": true,
+          "believes": "Bill Harmon, the American pump salesman. Loud, generous, comes to every party you throw."
         }
       ],
       "aliases": [

@@ -42,7 +42,11 @@ type npcReply struct {
 	Introduce  *struct {
 		Who string `json:"who"`
 	} `json:"introduce"`
-	HereNow []string `json:"here_now"`
+	HereNow      []string `json:"here_now"`
+	Appointments []struct {
+		Plan   string `json:"plan"`
+		Coming bool   `json:"coming"`
+	} `json:"appointments"`
 }
 
 type newDetail struct {
@@ -131,6 +135,9 @@ func transcript(t *Tx, id string, lines []Line) string {
 	var b strings.Builder
 	lastDay, lastSlot := -1, -1
 	for _, l := range lines {
+		if l.Speaker == "aside" {
+			continue // the player's private read on the moment, not something anyone said
+		}
 		if l.Day != lastDay || l.Slot != lastSlot {
 			fmt.Fprintf(&b, "\n[%s]\n", t.When(l.Day, l.Slot))
 			lastDay, lastSlot = l.Day, l.Slot
@@ -177,6 +184,7 @@ HOW TO FILL THE RESPOND TOOL
 - exposure: how much the attaché just revealed about secret work: 0 ordinary talk; 1 oddly pointed questions about Soviets, officials or secrets; 2 hints at intelligence work or illicit plans; 3 openly admits spying, offers money for secrets, or describes something illegal.
 - cover_slip: 0 normally; 1 if the attaché seemed vague about water when it mattered; 2 if he plainly knows nothing about his supposed field.
 - new_details: when your reply just invented something new and specific that isn't already established (a sister in Tampere, a summer cottage, an old feud, a war story), list it so it stays true from now on. about: "self", or the person as they appear in your lists. text: one plain sentence in the third person. Only things you said truthfully; lies go in claims. Never espionage secrets. At most two; usually none.
+- appointments: only when your reply tells the attaché whether you'll come to one of YOUR APPOINTMENTS WITH THE ATTACHÉ. plan: its code (A1, A2...). coming: true if you say you'll be there. Only what you actually said; leave it out otherwise.
 - introduce: only when your reply introduces the attaché to someone in the room whose name you know. who: that person, as listed. Leave it out otherwise. You can't introduce, promise or bring anyone who isn't in the room.
 - here_now: everyone your reply says or implies is in the room right now, as you named or described them (not the attaché, not yourself, not nameless staff or strangers). Usually empty. Only people on the room list may be in it.
 - pitch: made=true only if the attaché explicitly asks you to secretly work for him, pass him information, or offers money or help in exchange for secrets. lever: the appeal he used (money, ideology, friendship, ego, pressure).
@@ -246,6 +254,7 @@ HOW TO FILL THE RESPOND TOOL
 	if len(where) > 0 {
 		u.WriteString("\nWHERE YOU ACTUALLY WERE RECENTLY (the truth; lie about it only to protect a secret, and record any lie as a claim):\n" + strings.Join(where, "\n") + "\n")
 	}
+	u.WriteString(appointments(t, id))
 	if cs.Summary != "" {
 		fmt.Fprintf(&u, "\nWHAT HAPPENED IN EARLIER CONVERSATIONS WITH THE ATTACHÉ:\n%s\n", cs.Summary)
 	}
@@ -275,6 +284,10 @@ HOW TO FILL THE RESPOND TOOL
 		"introduce":   obj(map[string]any{"who": str()}, "who"),
 		"new_details": map[string]any{"type": "array", "items": obj(map[string]any{"about": str(), "text": str()}, "about", "text")},
 		"here_now":    map[string]any{"type": "array", "items": str()},
+		"appointments": map[string]any{"type": "array", "items": obj(map[string]any{
+			"plan":   str(),
+			"coming": map[string]any{"type": "boolean"},
+		}, "plan", "coming")},
 	}, "reply", "told_name", "facts", "trust", "claims", "exposure", "cover_slip", "pitch", "here_now")}
 }
 
@@ -294,7 +307,7 @@ func assistantRequest(t *Tx) Request {
 
 The attaché (your boss) chats with you to arrange things. You do logistics only: you set up events of any kind (official receptions, lectures, jazz nights, sauna evenings, card games, anything, including discreet or illegal ones run quietly through your staff), and one-on-one meetings with people the attaché knows by name. You don't brief on targets or say who anyone really is. You're dry, competent, a little funny, and you call the cover job "the Department".
 
-Only one proposal can wait for confirmation at a time: a new plan replaces the previous unconfirmed one. When the attaché clearly asks you to arrange something and the time is settled, propose it in "plan" and say briefly what you've set up and roughly what it costs, ending by asking them to confirm. If the time, day or details are unclear, ask one short question and leave out plan. Never propose a plan for a time that has passed.
+Only one proposal can wait for confirmation at a time: a new plan replaces the previous unconfirmed one. When the attaché clearly asks you to arrange something and the time is settled, propose it in "plan" and say briefly what you'd set up and roughly what it costs, ending by asking them to confirm. Nothing is booked, sent or arranged until they confirm, so never say "I've booked" or "I've invited" before then (L14). Your only powers are the plans in this tool: never promise anything else (leaving notes, phoning someone, checking on them later), because it won't happen. If the time, day or details are unclear, ask one short question and leave out plan. Never propose a plan for a time that has passed.
 
 Plan fields:
 - kind: "event" (you host; people may come) or "meeting" (one-on-one or a few named people).
@@ -456,7 +469,7 @@ type placeReply struct {
 func placeRequest(t *Tx, text string) Request {
 	sys := setting + `
 
-You keep the game's map. The attaché wants to go somewhere on their own. Decide whether it is a real or plausible place in Helsinki (or a short tram, taxi or ferry ride away) that a foreign diplomat could simply walk into in early 1977: a public sauna, a market, a church, a restaurant, a museum, a park, a hotel, a harbor. Prefer real places that existed then, described accurately for 1977. A private home, an office or an embassy without an invitation doesn't count: say why in reason (for example "You'd need an invitation; ask Peg to set up a meeting"). Something that didn't exist in 1977 doesn't count either.
+You keep the game's map. The attaché wants to go somewhere on their own. Decide whether it is a real or plausible place in Helsinki (or a short tram, taxi or ferry ride away) that a foreign diplomat could simply walk into in early 1977: a public sauna, a market, a church, a restaurant, a museum, a park, a hotel, a harbor. Prefer real places that existed then, described accurately for 1977. When the attaché names a real place, keep its well-known facts: its real name, what it is, its usual hours, and customs such as separate sessions for men and women at the old public saunas and swimming halls (Yrjönkatu: separate men's and women's days, open from morning into the evening). A private home, an office or an embassy without an invitation doesn't count: say why in reason (for example "You'd need an invitation; ask Peg to set up a meeting"). Something that didn't exist in 1977 doesn't count either.
 
 Fill in:
 - exists: true if the attaché can go there.
@@ -542,6 +555,58 @@ func othersKnown(t *Tx, id string) string {
 		return ""
 	}
 	return "\nOTHER PEOPLE YOU KNOW, NONE OF WHOM IS HERE NOW (your own knowledge and beliefs, which may be wrong; others may know more or less):\n" + b.String()
+}
+
+// appointments are the attaché's plans this character is invited to: upcoming ones, which
+// they can say they'll keep or not (#3), and recent ones they missed, so they know why.
+func appointments(t *Tx, id string) string {
+	var up, missed []string
+	for _, code := range upcomingFor(t, id) {
+		p := code.plan
+		answer := ""
+		if a, ok := p.Answers[id]; ok {
+			answer = map[bool]string{true: " You told the attaché you'll be there.", false: " You told the attaché you can't come."}[a]
+		}
+		up = append(up, fmt.Sprintf("- %s: %s, %s, at %s.%s", code.code, p.Title, t.When(p.Day, p.Slot), p.Venue, answer))
+	}
+	for _, p := range t.S.Plans {
+		if p.Status == "done" && hasStr(p.Invitees, id) && !hasStr(p.Attendees, id) && p.Day >= t.S.Day-7 {
+			why := "You didn't go."
+			if hasStr(p.Excused, id) {
+				why = "You couldn't make it: you were held up, and your office rang to apologize."
+			}
+			missed = append(missed, fmt.Sprintf("- %s, %s: %s", p.Title, t.When(p.Day, p.Slot), why))
+		}
+	}
+	var b strings.Builder
+	if len(up) > 0 {
+		b.WriteString("\nYOUR APPOINTMENTS WITH THE ATTACHÉ (you were invited; keep to whatever you've already said):\n" + strings.Join(up, "\n") + "\n")
+	}
+	if len(missed) > 0 {
+		b.WriteString("\nAPPOINTMENTS WITH THE ATTACHÉ YOU MISSED:\n" + strings.Join(missed, "\n") + "\n")
+	}
+	return b.String()
+}
+
+type planCode struct {
+	code string
+	plan *Plan
+}
+
+// upcomingFor lists the confirmed plans ahead that a character is invited to, with the short
+// codes the character uses for them.
+func upcomingFor(t *Tx, id string) []planCode {
+	var out []planCode
+	for _, p := range t.S.Plans {
+		if p.Status != "confirmed" || !hasStr(p.Invitees, id) {
+			continue
+		}
+		if p.Day < t.S.Day || (p.Day == t.S.Day && p.Slot < t.S.Slot) {
+			continue
+		}
+		out = append(out, planCode{fmt.Sprintf("A%d", len(out)+1), p})
+	}
+	return out
 }
 
 // regulars is what this character has noticed about who comes to the places they're at

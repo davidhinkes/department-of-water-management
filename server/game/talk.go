@@ -123,6 +123,17 @@ func (t *Tx) applyReply(ctx context.Context, id string, r npcReply) {
 			t.emit("ClaimMade", ClaimMade{Char: id, Claim: Claim{Topic: c.Topic, Text: c.Text, True: c.True}})
 		}
 	}
+	// What they said about coming to the attaché's plans becomes a commitment (#3).
+	codes := upcomingFor(t, id)
+	for _, a := range r.Appointments {
+		for _, pc := range codes {
+			if strings.EqualFold(strings.TrimSpace(a.Plan), pc.code) {
+				if prev, ok := pc.plan.Answers[id]; !ok || prev != a.Coming {
+					t.emit("PlanAnswered", PlanAnswered{Plan: pc.plan.ID, Char: id, Coming: a.Coming})
+				}
+			}
+		}
+	}
 	// Trust moves at most one step either way per line, and rises at most one step per scene.
 	d := clamp(r.Trust, -1, 1)
 	if d > 0 && t.S.Scene != nil && t.S.Scene.Gained[id] >= 1 {
@@ -134,10 +145,43 @@ func (t *Tx) applyReply(ctx context.Context, id string, r npcReply) {
 	t.expose(id, clamp(r.Exposure, 0, 3))
 	if s := clamp(r.CoverSlip, 0, 2); s > 0 {
 		t.emit("SuspicionChanged", SuspicionChanged{Delta: 3 * s, Report: fmt.Sprintf("The American 'water attaché' seemed to know nothing about water when %s asked him.", ch.Name)})
-		if s == 2 {
-			t.notice = append(t.notice, "Your cover story felt thin just then.")
-		}
 	}
+	if a := aside(t, id, d, clamp(r.Exposure, 0, 3), clamp(r.CoverSlip, 0, 2)); a != "" {
+		t.emit("LineSpoken", LineSpoken{Char: id, Speaker: "aside", Text: a})
+	}
+}
+
+// aside is a short in-world note after a line that mattered (#7), so the player can learn
+// which lines land and which are dangerous, without seeing any numbers. The engine writes it
+// from what it scored, so it can't contradict the game.
+func aside(t *Tx, id string, trust, exposure, slip int) string {
+	ch := t.C.Char(id)
+	he := "He"
+	if g, _ := ch.Look["gender"].(string); g == "f" {
+		he = "She"
+	}
+	var out []string
+	switch exposure {
+	case 3:
+		out = append(out, "That was a great deal to say out loud. "+he+" will remember it, and may repeat it.")
+	case 2:
+		out = append(out, he+" went still for a moment and studied you.")
+	case 1:
+		out = append(out, he+" gave you a long, careful look.")
+	}
+	switch slip {
+	case 2:
+		out = append(out, "Your cover story felt thin just then.")
+	case 1:
+		out = append(out, "You sounded vague about water.")
+	}
+	switch {
+	case trust > 0:
+		out = append(out, he+" seems to be warming to you.")
+	case trust < 0:
+		out = append(out, he+" cooled noticeably.")
+	}
+	return strings.Join(out, " ")
 }
 
 // expose handles the attaché saying too much. Informants pass it to the Security Police at

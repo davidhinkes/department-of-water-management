@@ -93,6 +93,7 @@ type Encounter struct {
 	Lines   int      `json:"lines"` // how many things you said
 	Name    bool     `json:"name,omitempty"`
 	Learned []string `json:"learned,omitempty"`
+	Asides  []string `json:"asides,omitempty"` // how notable lines landed (#7)
 }
 
 type CableView struct {
@@ -342,6 +343,9 @@ func encounters(c *Content, s *State, id string) []Encounter {
 		}
 		if l.Speaker == "you" {
 			out[len(out)-1].Lines++
+		}
+		if l.Speaker == "aside" {
+			out[len(out)-1].Asides = append(out[len(out)-1].Asides, l.Text)
 		}
 	}
 	return out

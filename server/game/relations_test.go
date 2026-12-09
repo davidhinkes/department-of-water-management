@@ -75,7 +75,7 @@ func TestPeopleMeetEachOtherAtEvents(t *testing.T) {
 	for seed := int64(1); seed < 40 && !met; seed++ {
 		tx, _ := NewTx(h.c, nil, MockAI{})
 		tx.Start(seed, "T")
-		tx.mingle([]string{"harmon", "kivi", "rautio", "koski"}, "a jazz night")
+		tx.mingle([]string{"harmon", "kivi", "rautio", "koski"}, "a jazz night", nil)
 		for _, e := range tx.Out {
 			if e.Type == "Acquainted" {
 				met = true

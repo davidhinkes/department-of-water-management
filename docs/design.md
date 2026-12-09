@@ -171,3 +171,26 @@ know or believe about that person, where they've personally seen them lately, or
 never heard of them. `TestRandomPlayKeepsInvariants` plays hundreds of random moves and checks
 after each that replay is deterministic, lists are never null, no internal id or secret leaks
 and the budget never goes negative.
+
+## Playtest fixes (Dec 2026, GitHub issues #1 to #9)
+
+- **Appointments are commitments.** Characters see the attaché's upcoming plans they're
+  invited to (as A1, A2...) and any they recently missed. What they say about coming is
+  recorded (`PlanAnswered`): yes makes it 92% likely they come, no means they won't. Anyone who
+  doesn't turn up to a meeting without having said so sends apologies through Peg
+  (`PlanExcused`), and remembers being held up. A past plan nobody came to says so.
+- **Fixtures know their regulars by name.** Anyone whose routine overlaps a fixture's at
+  their place (the Torni bartender, the Ekberg waitress) is known to them by name and habit,
+  and to no one else by that route (`RegularAt`).
+- **The diplomatic corps is small.** Volkov, Nordström, Kuznetsov and their colleagues know
+  each other by name in the cast data, and official or diplomatic events introduce strangers
+  70% of the time (other events 30%).
+- **How a line landed.** After a notable line the engine adds an aside under the reply, written
+  from what it scored, never by the model: a long look or going still (exposure), a thin
+  cover story (slip), warming or cooling (trust). It's the player's read on the moment: it
+  stays in the contact log, and the character never sees it. Hints, not numbers.
+- **Peg proposes; the confirm button books.** She says what she'd set up and promises nothing
+  outside her plans.
+- **Real named places keep their real facts** (opening hours, separate sauna sessions).
+- **Chats are ordinary game screens:** top bar and tabs (the sidebar on a computer) stay
+  around a conversation, and the column doesn't change width.

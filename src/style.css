@@ -110,8 +110,10 @@ textarea:focus, input:focus { outline: 2px solid var(--amber); }
 .tag.asset { border-color: var(--amber); color: var(--amber); }
 
 /* ---------- conversations ---------- */
+/* the interrogation is its own full-screen room */
 .convo { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
 .convo-head, .desk-head { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--night); border-bottom: 1px solid var(--night-3); }
+.convo > .convo-head { padding-top: calc(10px + var(--safe-t)); }
 .desk-head { background: transparent; border: 0; padding: 0 0 8px; }
 .peg { display: flex; align-items: center; gap: 12px; }
 .back { font-size: 1.5rem; padding: 4px 8px; color: var(--amber); }
@@ -129,6 +131,8 @@ textarea:focus, input:focus { outline: 2px solid var(--amber); }
 .line.mine { align-self: flex-end; }
 .line.mine .who { text-align: right; }
 .line.mine .text { background: var(--night-3); border: 1px solid #2c4a70; border-top-right-radius: 4px; }
+.aside { font-style: italic; color: var(--frost); line-height: 1.45; margin: 2px 6px 10px; padding-left: 10px; border-left: 2px solid var(--amber); font-size: .95rem; }
+.enc-aside { font-style: italic; color: var(--frost); font-size: .9rem; margin-top: 2px; }
 .narration { font-style: italic; color: var(--frost); line-height: 1.5; margin: 4px 6px; }
 .composer { display: flex; gap: 8px; padding: 10px 12px calc(10px + var(--safe-b)); background: var(--night); border-top: 1px solid var(--night-3); align-items: flex-end; }
 .main.chat .composer { padding: 10px 0; background: transparent; border: 0; }
@@ -169,7 +173,7 @@ textarea:focus, input:focus { outline: 2px solid var(--amber); }
 .toast { position: fixed; left: 50%; bottom: calc(80px + var(--safe-b)); transform: translateX(-50%); z-index: 20; background: var(--paper); color: var(--ink); font-family: var(--display); font-weight: 600; padding: 10px 16px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.5); max-width: 90vw; transition: opacity .5s; border-left: 5px solid var(--amber); }
 .toast.bad { border-left-color: var(--red); }
 .toast.out { opacity: 0; }
-.convo ~ .toast, body:has(.convo) .toast { bottom: auto; top: 76px; }
+body:has(.main.chat) .toast { bottom: auto; top: 76px; }
 .thinking { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 30; background: rgba(11,22,34,.94); border: 1px solid var(--night-3); padding: 16px 22px; border-radius: 14px; font-family: var(--display); letter-spacing: .06em; display: flex; gap: 12px; align-items: center; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
 .dots { width: 18px; height: 18px; border: 2.5px solid var(--frost); border-top-color: var(--amber); border-radius: 50%; animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -219,7 +223,6 @@ button, .place, .person, .fileitem, .tab { touch-action: manipulation; -webkit-t
 textarea, input { font-size: 16px; } /* 16px or more keeps iOS from zooming on focus */
 .ghost.small, .small.ghost { min-height: 38px; }
 .topbar { padding-top: calc(10px + var(--safe-t)); }
-.convo-head { padding-top: calc(10px + var(--safe-t)); }
 .title { padding-top: calc(36px + var(--safe-t)); }
 .title .water { font-size: clamp(1.7rem, 10.5vw, 2.6rem); }
 .title .dept { letter-spacing: clamp(.25em, 2vw, .5em); }
@@ -405,7 +408,6 @@ textarea::placeholder, input::placeholder { font-style: italic; }
   .foundlist { grid-template-columns: 1fr 1fr; }
   .brief { align-items: center; }
   .title-actions { max-width: 360px; }
-  .convo .transcript, .convo .composer { padding-left: max(14px, calc((100% - 680px) / 2)); padding-right: max(14px, calc((100% - 680px) / 2)); }
   .line { max-width: 680px; }
 }
 
@@ -432,7 +434,6 @@ textarea::placeholder, input::placeholder { font-style: italic; }
   .people { grid-template-columns: repeat(5, 1fr); }
   .filelist { grid-template-columns: repeat(3, 1fr); }
   .scene-head h2 { font-size: 2.4rem; }
-  .convo { max-width: 900px; margin: 0 auto; border-left: 1px solid var(--night-3); border-right: 1px solid var(--night-3); background: rgba(11,22,34,.5); }
 }
 .title h1 { gap: 10px; }
 .title .water { line-height: 1; margin-top: 0; }

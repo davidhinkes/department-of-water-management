@@ -64,6 +64,10 @@ type Plan struct {
 	Talked     []string `json:"talked,omitempty"`  // after it happened: who you spoke to
 	Learned    []string `json:"learned,omitempty"` // and what you learned ("char:fact")
 	Attendees  []string `json:"attendees,omitempty"`
+	// Answers: invitees who told the attaché whether they're coming (#3). Engine-only.
+	Answers map[string]bool `json:"-"`
+	// Excused: invitees who didn't come and sent apologies through Peg. Engine-only.
+	Excused []string `json:"-"`
 }
 
 // Scene is where the attaché is right now. It lives only in the server's state.
@@ -194,6 +198,17 @@ type (
 	RumorHeard struct {
 		Char  string `json:"char"`
 		Level int    `json:"level"`
+	}
+	// PlanAnswered: an invitee told the attaché, in conversation, whether they'll come.
+	PlanAnswered struct {
+		Plan   string `json:"plan"`
+		Char   string `json:"char"`
+		Coming bool   `json:"coming"`
+	}
+	// PlanExcused: an invitee didn't come to a meeting, and their apology reached Peg.
+	PlanExcused struct {
+		Plan string `json:"plan"`
+		Char string `json:"char"`
 	}
 	// GhostFlagged records a reply that placed people in the room who weren't there (L13).
 	// It changes nothing in the game; it's an alarm, read via /api/admin/recent.
@@ -448,6 +463,21 @@ func (s *State) Apply(e Event) error {
 		}
 	case "InterroClosed":
 		s.Interro = nil
+	case "PlanAnswered":
+		var p PlanAnswered
+		dec(&p)
+		if pl := s.Plan(p.Plan); pl != nil {
+			if pl.Answers == nil {
+				pl.Answers = map[string]bool{}
+			}
+			pl.Answers[p.Char] = p.Coming
+		}
+	case "PlanExcused":
+		var p PlanExcused
+		dec(&p)
+		if pl := s.Plan(p.Plan); pl != nil {
+			pl.Excused = append(pl.Excused, p.Char)
+		}
 	case "GhostFlagged":
 		// A record only.
 	case "GameEnded":

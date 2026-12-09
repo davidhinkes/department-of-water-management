@@ -20,6 +20,8 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L11 | Event summaries leaked internal ids | test `TestRandomPlayKeepsInvariants` |
 | L12 | The message box lost focus after every line | `scripts/keyboard_chat.py` |
 | L13 | The bartender filled an empty bar with regulars who were elsewhere | tests `TestGhostsInTheRoomAreFlagged`, `TestTheEmptyRoomIsSaidPlainly`, `TestRegularsAreKnownWhereYouWork`; prompt eval 10/10 → 0/10 |
+| L14 | Peg said "I've booked" before the player confirmed, and promised errands the game can't run | test `TestPegProposesRatherThanBooks` |
+| L15 | A lunch agreed face to face failed silently, half the time | tests `TestAgreeingInPersonIsACommitment`, `TestNoShowsSendWord` |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -134,3 +136,19 @@ get a better crowd Friday"). The engine still checks: every reply declares who i
 the room (`here_now`), and anyone absent is recorded as a `GhostFlagged` event, an alarm we
 can count, without retrying. Found by reading real game logs through a temporary admin route (since removed; it's in git
 history at 08218a0 with `scripts/prompt_eval.py`, if an investigation needs it again).
+
+## L14. Peg said "I've booked" before anything was booked (Dec 2026, playtest issue #1)
+
+Her prompt told her to "say briefly what you've set up", so she narrated a proposal as done
+and then asked for confirmation. She also promised to "leave a note at the front desk",
+which nothing in the game does. A character's words must match what the engine will do: she
+now says what she'd set up, and promises nothing beyond the plans her tool can make.
+
+## L15. A lunch agreed face to face failed silently (Dec 2026, playtest issue #3)
+
+Laine said "Yes, Thursday at Kappeli is fine", then didn't come, with no word, and the past
+card said nothing. Three gaps: characters didn't know about the attaché's plans with them (he
+improvised the answer), what they said wasn't a commitment, and a no-show was silent. Now an
+invitee's prompt lists the plans they're invited to; saying yes or no is recorded
+(`PlanAnswered`) and sets attendance (yes 92%, no 0%); a no-show sends apologies through Peg,
+knows they missed it, and the card says "Nobody came."

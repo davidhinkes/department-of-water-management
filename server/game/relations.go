@@ -65,6 +65,16 @@ func Knows(c *Content, s *State, a, b string) *Know {
 			k.Believes = "You met them " + r.How + "."
 		}
 	}
+	// A fixture somewhere knows the regulars there by name (#6): the bartender knows the
+	// reporter who drinks at his bar on Thursdays.
+	if place, ok := RegularAt(c, a, b); ok {
+		if !found {
+			k.Believes = "A regular at " + place + "; you know them from serving them."
+		}
+		found = true
+		k.Who = b
+		k.Name = true
+	}
 	if len(s.DetailsKnownBy(b, a)) > 0 && !found {
 		found = true
 		k.Who = b
@@ -89,7 +99,12 @@ func (t *Tx) knownPeople(a string) []string {
 
 // mingle: at an event, people who didn't know each other may get talking. Each such pair
 // learns the other's name.
-func (t *Tx) mingle(present []string, where string) {
+func (t *Tx) mingle(present []string, where string, tags []string) {
+	// At an official reception people are introduced as a matter of course (#8).
+	odds := 0.3
+	if hasStr(tags, "official") || hasStr(tags, "diplomatic") {
+		odds = 0.7
+	}
 	sorted := append([]string{}, present...)
 	sort.Strings(sorted)
 	for i, a := range sorted {
@@ -98,7 +113,7 @@ func (t *Tx) mingle(present []string, where string) {
 			if ka != nil && ka.Name && kb != nil && kb.Name {
 				continue
 			}
-			if t.roll("mingle "+a+"+"+b, 0.3) {
+			if t.roll("mingle "+a+"+"+b, odds) {
 				t.emit("Acquainted", Acquainted{A: a, B: b, How: "at " + where})
 			}
 		}
@@ -225,4 +240,29 @@ func askedAbout(t *Tx, speaker string) string {
 		return ""
 	}
 	return "\nPEOPLE THE ATTACHÉ JUST ASKED ABOUT (they are not here; answer only from what you know, or lie and record it as a claim):\n" + b.String()
+}
+
+// RegularAt says whether a is a fixture at some place (routine odds 50% or more; not the
+// attaché's office) where b's routine overlaps a's in both days and parts of the day. It
+// returns the place's name.
+func RegularAt(c *Content, a, b string) (string, bool) {
+	ca, cb := c.Char(a), c.Char(b)
+	if ca == nil || cb == nil || a == b {
+		return "", false
+	}
+	for _, mine := range ca.Routine {
+		if mine.P < 0.5 || mine.Place == "office" {
+			continue
+		}
+		for _, e := range cb.Routine {
+			if e.Place == mine.Place && len(overlap(e.Slots, mine.Slots)) > 0 && len(overlap(e.Days, mine.Days)) > 0 {
+				name := e.Place
+				if p := c.Place(e.Place); p != nil {
+					name = p.Name
+				}
+				return name, true
+			}
+		}
+	}
+	return "", false
 }
