@@ -36,6 +36,47 @@ func (t *Tx) Talk(ctx context.Context, id, text string) error {
 	return nil
 }
 
+// arrange turns a meeting a character agreed to in conversation into a confirmed plan on
+// the attaché's calendar, with the character committed to it (#10). The engine checks the
+// place is real and open then, and the time is ahead; otherwise nothing is booked.
+func (t *Tx) arrange(id, placeName, dayLabel, part string) {
+	var place *Place
+	for _, p := range allPlaces(t) {
+		if strings.EqualFold(p.Name, strings.TrimSpace(placeName)) {
+			place = p
+		}
+	}
+	day := -1
+	for i, l := range daysAhead(t) {
+		if strings.EqualFold(strings.TrimSpace(dayLabel), l) || strings.HasPrefix(l, strings.TrimSpace(dayLabel)+" ") {
+			day = t.S.Day + i
+		}
+	}
+	slot := -1
+	for i, n := range SlotNames {
+		if strings.EqualFold(n, strings.TrimSpace(part)) {
+			slot = i
+		}
+	}
+	if place == nil || day < 0 || slot < 0 || !place.OpenAt(slot) || !before(t.S.Day, t.S.Slot, day, slot) {
+		return
+	}
+	for _, p := range t.S.Plans {
+		if p.Day == day && p.Slot == slot && hasStr(p.Invitees, id) && (p.Status == "confirmed" || p.Status == "proposed") {
+			return // already on the calendar
+		}
+	}
+	pl := Plan{
+		ID: fmt.Sprintf("p%d", len(t.S.Plans)+1), Kind: "meeting",
+		Title: "Meeting " + DisplayName(t.C, t.S, id) + " at " + place.Name,
+		Day:   day, Slot: slot, Venue: place.Name, Place: place.ID,
+		Invitees: []string{id}, Size: "small", Discreet: true, Status: "confirmed", Tags: []string{},
+	}
+	t.emit("PlanProposed", PlanProposed{Plan: pl})
+	t.emit("PlanAnswered", PlanAnswered{Plan: pl.ID, Char: id, Coming: true})
+	t.notice = append(t.notice, fmt.Sprintf("On your calendar: %s, %s.", pl.Title, t.When(day, slot)))
+}
+
 // callNPC asks for a character's reply. If the reply places someone in the room who isn't
 // there, it's recorded (GhostFlagged) so it can be counted; the root causes are fixed in the
 // prompt (L13), so this is an alarm, not a retry.
@@ -123,6 +164,10 @@ func (t *Tx) applyReply(ctx context.Context, id string, r npcReply) {
 			t.emit("ClaimMade", ClaimMade{Char: id, Claim: Claim{Topic: c.Topic, Text: c.Text, True: c.True}})
 		}
 	}
+	// A meeting fixed face to face becomes a real appointment (#10).
+	if r.Arrange != nil {
+		t.arrange(id, r.Arrange.Place, r.Arrange.Day, r.Arrange.Part)
+	}
 	// What they said about coming to the attaché's plans becomes a commitment (#3).
 	codes := upcomingFor(t, id)
 	for _, a := range r.Appointments {
@@ -166,9 +211,9 @@ func aside(t *Tx, id string, trust, exposure, slip int) string {
 		out = append(out, "That was a great deal to say out loud. "+he+" will remember it, and may repeat it.")
 	case 2:
 		out = append(out, he+" went still for a moment and studied you.")
-	case 1:
-		out = append(out, he+" gave you a long, careful look.")
 	}
+	// exposure 1 ("oddly pointed questions") gets no aside: asking a waitress about her
+	// regulars shouldn't read as dangerous, or the hint stops meaning anything (#17).
 	switch slip {
 	case 2:
 		out = append(out, "Your cover story felt thin just then.")

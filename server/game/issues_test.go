@@ -168,7 +168,10 @@ func TestReceptionsIntroducePeople(t *testing.T) {
 			tx, _ := NewTx(h.c, nil, h.ai)
 			tx.Start(seed, "Test")
 			h.log = tx.Out
-			tx2 := h.must(func(tx *Tx) error { tx.mingle([]string{"harmon", "kivi", "rautio", "koski"}, "a gathering", tags); return nil })
+			tx2 := h.must(func(tx *Tx) error {
+				tx.mingle([]string{"harmon", "kivi", "rautio", "koski"}, "a gathering", tags)
+				return nil
+			})
 			n += len(tx2.Out)
 		}
 		return n
@@ -211,5 +214,164 @@ func TestNotableLinesGetAnAside(t *testing.T) {
 	h2.must(func(tx *Tx) error { return tx.Talk(context.Background(), "volkov", "Cold today.") })
 	if l := h2.state().Chars["volkov"].Lines; l[len(l)-1].Speaker == "aside" {
 		t.Fatal("ordinary talk gets no aside")
+	}
+}
+
+// ---------- second playtest round (#10 to #19) ----------
+
+type arrangeAI struct{ place, day, part string }
+
+func (a arrangeAI) Call(ctx context.Context, r Request) (json.RawMessage, error) {
+	if r.Role != "npc" {
+		return MockAI{}.Call(ctx, r)
+	}
+	var rep npcReply
+	rep.Reply = "Coffee at Ekberg, then. I'll be there."
+	rep.Arrange = &struct {
+		Place string `json:"place"`
+		Day   string `json:"day"`
+		Part  string `json:"part"`
+	}{a.place, a.day, a.part}
+	return json.Marshal(rep)
+}
+
+// #10: Bill agreed to coffee at Ekberg and never came, because nothing recorded it.
+func TestMeetingsAgreedInConversationAreKept(t *testing.T) {
+	kept, tries := 0, 0
+	for seed := int64(1); seed <= 25; seed++ {
+		h := &harness{t: t, c: LoadContent(), ai: MockAI{}}
+		tx, _ := NewTx(h.c, nil, h.ai)
+		tx.Start(seed, "Test")
+		h.log = tx.Out
+		scene(h, "place", "torni", "Hotel Torni bar", "harmon")
+		tx, _ = NewTx(h.c, h.log, MockAI{})
+		tomorrow := daysAhead(tx)[1]
+		h.ai = arrangeAI{"Café Ekberg", tomorrow, "morning"}
+		h.must(func(tx *Tx) error {
+			return tx.Talk(context.Background(), "harmon", "Coffee at Ekberg tomorrow morning?")
+		})
+		var p *Plan
+		for _, pl := range h.state().Plans {
+			if pl.Place == "ekberg" {
+				p = pl
+			}
+		}
+		if p == nil || p.Status != "confirmed" || !p.Answers["harmon"] || p.Day != h.state().Day+1 || p.Slot != 0 {
+			t.Fatalf("the agreed coffee should be on the calendar, confirmed, with Bill committed: %+v", p)
+		}
+		h.ai = MockAI{}
+		waitFor(h, *p)
+		h.must(func(tx *Tx) error { return tx.Attend(p.ID) })
+		s := h.state()
+		tries++
+		if s.Scene == nil || s.Scene.Place != "ekberg" {
+			t.Fatal("attending an agreed meeting goes to the place")
+		}
+		if hasStr(s.Scene.Present, "harmon") {
+			kept++
+			if s.Plan(p.ID).Status != "done" {
+				t.Fatal("walking in at the time keeps the meeting")
+			}
+		} else if !hasStr(s.Plan(p.ID).Excused, "harmon") {
+			t.Fatal("if he doesn't come, he sends apologies")
+		}
+	}
+	if kept < tries*3/4 {
+		t.Fatalf("an agreed meeting should nearly always be kept: %d of %d", kept, tries)
+	}
+}
+
+func TestImpossibleMeetingsAreNotBooked(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "harmon")
+	tx, _ := NewTx(h.c, h.log, MockAI{})
+	for _, a := range []arrangeAI{
+		{"Hotel Torni bar", daysAhead(tx)[1], "morning"}, // closed in the morning
+		{"The Kämp sauna", daysAhead(tx)[1], "evening"},  // no such place
+		{"Café Ekberg", "Sun 2 Jan (yesterday)", "morning"},
+	} {
+		h.ai = a
+		h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "harmon", "Let's meet.") })
+	}
+	for _, p := range h.state().Plans {
+		if hasStr(p.Invitees, "harmon") {
+			t.Fatalf("nothing impossible should be booked: %+v", p)
+		}
+	}
+}
+
+// #11: characters know their own habits.
+func TestCharactersKnowTheirOwnHabits(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "kuznetsov")
+	p := promptAfter(h, "kuznetsov", "Where can I find you?")
+	if !strings.Contains(p, "YOUR HABITS") || !strings.Contains(p[strings.Index(p, "YOUR HABITS"):], "Hotel Torni bar") {
+		t.Fatalf("Kuznetsov should know he's at the Torni on weekends; prompt:\n%s", p)
+	}
+}
+
+// #12: no invented whereabouts; real sightings; dates the model doesn't have to count.
+func TestWhereaboutsAreTrueOrUnknown(t *testing.T) {
+	h := newHarness(t)
+	for i := 0; i < 9; i++ { // into the second week, so there's a past week to have seen
+		h.must(func(tx *Tx) error { return tx.Wait() })
+		if h.state().Scene != nil {
+			h.must(func(tx *Tx) error { return tx.Leave(context.Background()) })
+		}
+	}
+	scene(h, "place", "ekberg", "Café Ekberg", "koski")
+	tx, _ := NewTx(h.c, h.log, MockAI{})
+	r := npcRequest(tx, "koski", "")
+	if !strings.Contains(r.System, "WHERE PEOPLE ARE") || !strings.Contains(r.System, "say you don't know") {
+		t.Fatal("characters should say they don't know rather than invent whereabouts")
+	}
+	if !strings.Contains(r.Prompt, "DAYS AHEAD: ") || !strings.Contains(r.Prompt, "(tomorrow)") {
+		t.Fatal("the days ahead should be labelled")
+	}
+	i := strings.Index(r.Prompt, "WHO COMES TO YOUR PLACES")
+	if i < 0 || !strings.Contains(r.Prompt[i:], "seen there ") || !strings.Contains(r.Prompt[i:], " days ago)") {
+		t.Fatalf("the waitress should have real, dated sightings; prompt:\n%s", r.Prompt[i:])
+	}
+}
+
+// #13: a regular in the room is still a regular.
+func TestARegularInTheRoomIsStillARegular(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "salo", "kuznetsov")
+	p := promptAfter(h, "salo", "Is the young one with the glasses a regular?")
+	if !strings.Contains(p, "Dmitri Kuznetsov, ") || !strings.Contains(p, "(here now): Hotel Torni bar") {
+		t.Fatalf("Kuznetsov is a regular and is here; prompt:\n%s", p)
+	}
+}
+
+// #17: a mildly pointed question gets no aside.
+func TestMildQuestionsGetNoAside(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "ekberg", "Café Ekberg", "koski")
+	h.ai = fakeAI{"npc", npcReply{Reply: "That's Mr. Halme. He comes in most mornings.", Exposure: 1}}
+	h.must(func(tx *Tx) error {
+		return tx.Talk(context.Background(), "koski", "Who's the man in the gray overcoat?")
+	})
+	if l := h.state().Chars["koski"].Lines; l[len(l)-1].Speaker == "aside" {
+		t.Fatalf("asking about the regulars shouldn't read as dangerous: %q", l[len(l)-1].Text)
+	}
+}
+
+// #18: only people who've been to the office know about its ceiling.
+func TestTheLeakingCeilingIsPegsJoke(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "salo")
+	tx, _ := NewTx(h.c, h.log, MockAI{})
+	if r := npcRequest(tx, "salo", ""); strings.Contains(r.System+r.Prompt, "ceiling") {
+		t.Fatal("the bartender has never seen the attaché's office")
+	}
+}
+
+// #19: places stay where they are.
+func TestPlacesHaveFixedAddresses(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "salo")
+	if p := promptAfter(h, "salo", "Where's Ekberg?"); !strings.Contains(p, "- Café Ekberg: Bulevardi 9") {
+		t.Fatal("every character should get Ekberg's address")
 	}
 }

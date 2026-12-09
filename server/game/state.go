@@ -64,6 +64,9 @@ type Plan struct {
 	Talked     []string `json:"talked,omitempty"`  // after it happened: who you spoke to
 	Learned    []string `json:"learned,omitempty"` // and what you learned ("char:fact")
 	Attendees  []string `json:"attendees,omitempty"`
+	// Place: for a meeting agreed face to face, the game place it's at (#10). The character
+	// is really there then, and walking in counts as attending.
+	Place string `json:"place,omitempty"`
 	// Answers: invitees who told the attaché whether they're coming (#3). Engine-only.
 	Answers map[string]bool `json:"-"`
 	// Excused: invitees who didn't come and sent apologies through Peg. Engine-only.

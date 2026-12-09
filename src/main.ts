@@ -43,6 +43,7 @@ let calView: "mine" | "invites" = "mine";
 // swaps in only the parts that changed, so the message box keeps focus and the keyboard.
 let root: HTMLElement;
 let lastScreen = "";
+let whereError = "";
 const composers: Record<string, HTMLTextAreaElement> = {};
 let talkingTo = ""; // handle of the person in the open conversation
 let openFile = "";
@@ -100,7 +101,9 @@ async function act(a: Record<string, string>, thinking = "", draftKey = "") {
       drafts[draftKey] = sent;
       if (composers[draftKey] && !composers[draftKey].value) composers[draftKey].value = sent;
     }
-    toast((e as Error).message, true);
+    // A refused destination is explained under the box, not in a toast over it (#16).
+    if (draftKey === "where") whereError = `“${sent}”: ${(e as Error).message}`;
+    else toast((e as Error).message, true);
     render();
   } finally {
     busy = false;
@@ -308,10 +311,12 @@ function topbar(v: View) {
 
 function tabs(v: View) {
   const pending = v.plans.filter((p) => p.now && (p.status === "confirmed" || p.status === "invited")).length;
-  const proposed = v.plans.filter((p) => p.status === "proposed").length;
+  // The calendar badge counts invitations waiting for your answer, never Peg's unconfirmed
+  // proposals: nothing is booked until you confirm (#15).
+  const awaiting = v.plans.filter((p) => p.status === "invited").length;
   const item = (id: typeof tab, label: string, badge = 0) =>
     h("button", { class: "tab" + (tab === id ? " on" : ""), onclick: () => { tab = id; openFile = ""; talkingTo = ""; render(); } }, label, badge ? h("span", { class: "badge" }, String(badge)) : null);
-  return h("nav", { class: "tabs" }, item("town", v.scene ? "Scene" : "Town", pending), item("desk", "Peg"), item("calendar", "Calendar", proposed), item("files", "Files"), item("hq", "HQ"));
+  return h("nav", { class: "tabs" }, item("town", v.scene ? "Scene" : "Town", pending), item("desk", "Peg"), item("calendar", "Calendar", awaiting), item("files", "Files"), item("hq", "HQ"));
 }
 
 // --- town / scene ---
@@ -363,7 +368,10 @@ function town(v: View, m: HTMLElement) {
   }
   const where = h("input", { placeholder: "A sauna, a market, a church…", maxlength: 120, enterkeyhint: "go" }) as HTMLInputElement;
   where.value = drafts["where"] || "";
-  where.addEventListener("input", () => (drafts["where"] = where.value));
+  where.addEventListener("input", () => {
+    drafts["where"] = where.value;
+    if (whereError) { whereError = ""; app.querySelector(".where-error")?.remove(); }
+  });
   const goWhere = () => {
     const t = where.value.trim();
     if (!t || busy) return;
@@ -374,7 +382,8 @@ function town(v: View, m: HTMLElement) {
   m.append(h("div", { class: "elsewhere" },
     h("div", { class: "kicker" }, "Somewhere else"),
     h("p", { class: "hint" }, "Name anywhere in Helsinki you could walk into. It goes on your map."),
-    h("div", { class: "row" }, where, h("button", { class: "primary", onclick: goWhere }, "Go"))));
+    h("div", { class: "row" }, where, h("button", { class: "primary", onclick: goWhere }, "Go")),
+    whereError ? h("p", { class: "where-error", role: "alert" }, whereError) : null));
   if (v.slot === 3) m.append(h("button", { class: "ghost wide", onclick: () => { if (!booked || confirm(`You have "${booked.title}" right now. Skip it?`)) act({ action: "wait" }); } }, "Go home to bed · on to tomorrow morning"));
   else m.append(h("p", { class: "hint" }, "Want a quiet one? Your office counts: paperwork, and sometimes a visitor."));
   if (v.sign) m.append(h("p", { class: "sign" }, v.sign));

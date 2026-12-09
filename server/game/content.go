@@ -17,12 +17,14 @@ import (
 var contentJSON []byte
 
 type Place struct {
-	ID    string   `json:"id"`
-	Name  string   `json:"name"`
-	Fixed bool     `json:"fixed"`
-	Desc  string   `json:"desc"`
-	Open  []int    `json:"open"`           // slots it's open; empty means always
-	Tags  []string `json:"tags,omitempty"` // for places found in play: who might turn up
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Fixed bool   `json:"fixed"`
+	Desc  string `json:"desc"`
+	// Address: where it is, one fixed line given to every character so it never moves (#19).
+	Address string   `json:"address,omitempty"`
+	Open    []int    `json:"open"`           // slots it's open; empty means always
+	Tags    []string `json:"tags,omitempty"` // for places found in play: who might turn up
 }
 
 func (p *Place) OpenAt(slot int) bool { return len(p.Open) == 0 || hasInt(p.Open, slot) }

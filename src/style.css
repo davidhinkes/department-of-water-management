@@ -39,7 +39,10 @@ textarea:focus, input:focus { outline: 2px solid var(--amber); }
 .primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #9a6a1e; }
 .ghost { border: 1.5px solid var(--frost); color: var(--snow); font-family: var(--display); letter-spacing: .06em; padding: 11px 16px; border-radius: 999px; }
 .ghost.small, .small.ghost { padding: 7px 12px; font-size: .85rem; }
-.wide { width: 100%; margin-top: 14px; }
+/* block, so a full-width button centres in the content column like everything else (#14) */
+.wide { display: block; width: 100%; margin-top: 14px; }
+/* thin, dark scrollbars on the night theme (#14) */
+* { scrollbar-width: thin; scrollbar-color: var(--night-3) transparent; }
 .row { display: flex; gap: 10px; margin-top: 10px; }
 
 /* ---------- title ---------- */
@@ -134,7 +137,7 @@ textarea:focus, input:focus { outline: 2px solid var(--amber); }
 .aside { font-style: italic; color: var(--frost); line-height: 1.45; margin: 2px 6px 10px; padding-left: 10px; border-left: 2px solid var(--amber); font-size: .95rem; }
 .enc-aside { font-style: italic; color: var(--frost); font-size: .9rem; margin-top: 2px; }
 .narration { font-style: italic; color: var(--frost); line-height: 1.5; margin: 4px 6px; }
-.composer { display: flex; gap: 8px; padding: 10px 12px calc(10px + var(--safe-b)); background: var(--night); border-top: 1px solid var(--night-3); align-items: flex-end; }
+.composer { display: flex; gap: 8px; padding: 10px 12px calc(10px + var(--safe-b)); background: var(--night); border-top: 1px solid var(--night-3); align-items: stretch; }
 .main.chat .composer { padding: 10px 0; background: transparent; border: 0; }
 .composer textarea { resize: none; min-height: 46px; max-height: 140px; }
 .send { background: var(--amber); color: var(--ink); font-family: var(--display); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 12px 14px; border-radius: 12px; }
@@ -172,6 +175,7 @@ textarea:focus, input:focus { outline: 2px solid var(--amber); }
 /* ---------- overlays ---------- */
 .toast { position: fixed; left: 50%; bottom: calc(80px + var(--safe-b)); transform: translateX(-50%); z-index: 20; background: var(--paper); color: var(--ink); font-family: var(--display); font-weight: 600; padding: 10px 16px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.5); max-width: 90vw; transition: opacity .5s; border-left: 5px solid var(--amber); }
 .toast.bad { border-left-color: var(--red); }
+.where-error { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--red); background: rgba(0,0,0,.25); font-size: .95rem; line-height: 1.4; }
 .toast.out { opacity: 0; }
 body:has(.main.chat) .toast { bottom: auto; top: 76px; }
 .thinking { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 30; background: rgba(11,22,34,.94); border: 1px solid var(--night-3); padding: 16px 22px; border-radius: 14px; font-family: var(--display); letter-spacing: .06em; display: flex; gap: 12px; align-items: center; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
@@ -247,6 +251,8 @@ textarea, input { font-size: 16px; } /* 16px or more keeps iOS from zooming on f
 #app.game .tabs { position: relative; left: auto; bottom: auto; transform: none; width: 100%; flex: none; }
 #app.game .main.chat { height: auto; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
 #app.game .main.chat .transcript { flex: 1 1 auto; min-height: 0; }
+/* lines scrolling up under the header fade out instead of being sliced in half (#14) */
+.main.chat .transcript { -webkit-mask-image: linear-gradient(transparent, #000 18px); mask-image: linear-gradient(transparent, #000 18px); padding-top: 14px; }
 #app.game .main.chat .composer { flex: none; }
 
 /* ---------- no absolutely positioned decorations over text ---------- */
@@ -419,7 +425,8 @@ textarea::placeholder, input::placeholder { font-style: italic; }
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "top top" "tabs main";
   }
-  #app.game .topbar { grid-area: top; padding-left: 24px; padding-right: 24px; }
+  /* the purse lines up with the right edge of the content column below it (#14) */
+  #app.game .topbar { grid-area: top; padding-left: 24px; padding-right: calc(40px + max(0px, (100% - 210px - 80px - 860px) / 2)); }
   #app.game .main { grid-area: main; padding: 22px 40px 32px; }
   #app.game .main > * { max-width: 860px; margin-left: auto; margin-right: auto; }
   #app.game .main.chat > * { width: 100%; }
@@ -432,6 +439,8 @@ textarea::placeholder, input::placeholder { font-style: italic; }
   #app.game .tab.on::before { top: 8px; bottom: 8px; left: 0; right: auto; width: 3px; height: auto; border-radius: 0 3px 3px 0; }
   .places { grid-template-columns: repeat(3, 1fr); }
   .people { grid-template-columns: repeat(5, 1fr); }
+  /* portraits line up with the text's left edge (#14) */
+  .person { align-items: flex-start; text-align: left; }
   .filelist { grid-template-columns: repeat(3, 1fr); }
   .scene-head h2 { font-size: 2.4rem; }
 }

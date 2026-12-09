@@ -22,6 +22,7 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L13 | The bartender filled an empty bar with regulars who were elsewhere | tests `TestGhostsInTheRoomAreFlagged`, `TestTheEmptyRoomIsSaidPlainly`, `TestRegularsAreKnownWhereYouWork`; prompt eval 10/10 → 0/10 |
 | L14 | Peg said "I've booked" before the player confirmed, and promised errands the game can't run | test `TestPegProposesRatherThanBooks` |
 | L15 | A lunch agreed face to face failed silently, half the time | tests `TestAgreeingInPersonIsACommitment`, `TestNoShowsSendWord` |
+| L16 | Characters didn't know their own lives or calendars: meetings agreed face to face were never kept, they sent the player where they never go, and invented where others were | tests `TestMeetingsAgreedInConversationAreKept`, `TestCharactersKnowTheirOwnHabits`, `TestWhereaboutsAreTrueOrUnknown`, `TestARegularInTheRoomIsStillARegular` |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -152,3 +153,20 @@ improvised the answer), what they said wasn't a commitment, and a no-show was si
 invitee's prompt lists the plans they're invited to; saying yes or no is recorded
 (`PlanAnswered`) and sets attendance (yes 92%, no 0%); a no-show sends apologies through Peg,
 knows they missed it, and the card says "Nobody came."
+
+## L16. Characters must be given the truth about their own lives (Dec 2026, playtest #10 to #13)
+
+A second playtest found one root cause behind four bugs: the model was asked to talk about
+things the prompt never told it, so it guessed. Kuznetsov didn't know he drinks at the Torni
+("find me anywhere but here"); Bill agreed to coffee at Ekberg, where he never goes, and the
+meeting was recorded nowhere, so he didn't come; the waitress invented which days Laine came
+in; Bill said "the Friday before last" for three days ago; and in fixing L13 I had dropped
+regulars from the bartender's list the moment they were in the room.
+
+The rule: anything a character may be asked about their own world (their habits, their
+appointments, who they've seen, what day it is) comes from the engine, true, in the prompt.
+Characters now get their own habits; a meeting they agree to is booked by the engine
+(`arrange`, checked: a real place, open, ahead) and rolls them there 92% of the time; fixtures
+get the past week's real sightings from the same frozen whereabouts rolls; every date
+carries "(3 days ago)" or "(in 2 days)" so the model never counts; and anything not in their
+lists, they say they don't know.

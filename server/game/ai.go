@@ -47,6 +47,11 @@ type npcReply struct {
 		Plan   string `json:"plan"`
 		Coming bool   `json:"coming"`
 	} `json:"appointments"`
+	Arrange *struct {
+		Place string `json:"place"`
+		Day   string `json:"day"`
+		Part  string `json:"part"`
+	} `json:"arrange"`
 }
 
 type newDetail struct {
@@ -82,7 +87,7 @@ type interroReply struct {
 
 const setting = `The setting: Helsinki, Finland, January to March 1977. Finland is neutral but lives in the Soviet Union's shadow. Winter: dark by mid-afternoon, snow, frozen harbor. No mobile phones or internet; people meet face to face, phone landlines, write letters.
 
-The player character is "the attaché": an American posted to the US Embassy as attaché of the U.S. Department of Water Management, officially studying how Finland handles water (pipes, runoff, agriculture, cleanup, contamination) so America can do better. In truth the attaché is a CIA case officer. Running joke: the Department of Water Management is famously bad at water management (their own office ceiling leaks). Most people find the job title faintly absurd.
+The player character is "the attaché": an American posted to the US Embassy as attaché of the U.S. Department of Water Management, officially studying how Finland handles water (pipes, runoff, agriculture, cleanup, contamination) so America can do better. In truth the attaché is a CIA case officer. Running joke: the Department of Water Management is famously bad at water management. Most people find the job title faintly absurd.
 
 Keep it 1977: never mention buildings, institutions, technology or events that did not exist by early 1977.
 
@@ -185,7 +190,9 @@ HOW TO FILL THE RESPOND TOOL
 - cover_slip: 0 normally; 1 if the attaché seemed vague about water when it mattered; 2 if he plainly knows nothing about his supposed field.
 - new_details: when your reply just invented something new and specific that isn't already established (a sister in Tampere, a summer cottage, an old feud, a war story), list it so it stays true from now on. about: "self", or the person as they appear in your lists. text: one plain sentence in the third person. Only things you said truthfully; lies go in claims. Never espionage secrets. At most two; usually none.
 - appointments: only when your reply tells the attaché whether you'll come to one of YOUR APPOINTMENTS WITH THE ATTACHÉ. plan: its code (A1, A2...). coming: true if you say you'll be there. Only what you actually said; leave it out otherwise.
+- arrange: only when you and the attaché have just fixed a meeting at a definite place and time (not a vague "sometime"). place: from PLACES IN TOWN; day: from DAYS AHEAD; part: morning, afternoon, evening or night. You will then really be there, so only agree to what you mean. Suggest your own places (YOUR HABITS); agree to a place you never go only if you have a reason to make the trip. A place must be open then. Leave it out otherwise.
 - introduce: only when your reply introduces the attaché to someone in the room whose name you know. who: that person, as listed. Leave it out otherwise. You can't introduce, promise or bring anyone who isn't in the room.
+WHERE PEOPLE ARE: say where someone else is, was or will be only from your lists (WHO COMES TO YOUR PLACES, what you've seen, what you've been told). Otherwise say you don't know, or say it plainly as a guess ("I'd try the Torni"). Never invent places, sightings or days. Count days from NOW using the dates given.
 - here_now: everyone your reply says or implies is in the room right now, as you named or described them (not the attaché, not yourself, not nameless staff or strangers). Usually empty. Only people on the room list may be in it.
 - pitch: made=true only if the attaché explicitly asks you to secretly work for him, pass him information, or offers money or help in exchange for secrets. lever: the appeal he used (money, ideology, friendship, ego, pressure).
 `)
@@ -201,6 +208,8 @@ HOW TO FILL THE RESPOND TOOL
 	if ds := t.S.DetailsKnownBy(id, id); len(ds) > 0 {
 		u.WriteString("\nESTABLISHED TRUTHS ABOUT YOU (from earlier in the game; never contradict them):\n- " + strings.Join(ds, "\n- ") + "\n")
 	}
+	u.WriteString(townAndDays(t))
+	u.WriteString(habits(t, id))
 	u.WriteString(othersKnown(t, id))
 	u.WriteString(regulars(t, id))
 	u.WriteString(askedAbout(t, id))
@@ -247,7 +256,7 @@ HOW TO FILL THE RESPOND TOOL
 				continue
 			}
 			if p, ok := t.S.Where[whereKey(id, d, sl)]; ok && p != "" {
-				where = append(where, fmt.Sprintf("- %s: %s", t.When(d, sl), placeName(t, p)))
+				where = append(where, fmt.Sprintf("- %s: %s", t.Ago(d, sl), placeName(t, p)))
 			}
 		}
 	}
@@ -284,6 +293,11 @@ HOW TO FILL THE RESPOND TOOL
 		"introduce":   obj(map[string]any{"who": str()}, "who"),
 		"new_details": map[string]any{"type": "array", "items": obj(map[string]any{"about": str(), "text": str()}, "about", "text")},
 		"here_now":    map[string]any{"type": "array", "items": str()},
+		"arrange": obj(map[string]any{
+			"place": map[string]any{"type": "string", "enum": placeNames(t)},
+			"day":   map[string]any{"type": "string", "enum": daysAhead(t)},
+			"part":  map[string]any{"type": "string", "enum": []string{"morning", "afternoon", "evening", "night"}},
+		}, "place", "day", "part"),
 		"appointments": map[string]any{"type": "array", "items": obj(map[string]any{
 			"plan":   str(),
 			"coming": map[string]any{"type": "boolean"},
@@ -567,7 +581,7 @@ func appointments(t *Tx, id string) string {
 		if a, ok := p.Answers[id]; ok {
 			answer = map[bool]string{true: " You told the attaché you'll be there.", false: " You told the attaché you can't come."}[a]
 		}
-		up = append(up, fmt.Sprintf("- %s: %s, %s, at %s.%s", code.code, p.Title, t.When(p.Day, p.Slot), p.Venue, answer))
+		up = append(up, fmt.Sprintf("- %s: %s, %s, at %s.%s", code.code, p.Title, t.Ago(p.Day, p.Slot), p.Venue, answer))
 	}
 	for _, p := range t.S.Plans {
 		if p.Status == "done" && hasStr(p.Invitees, id) && !hasStr(p.Attendees, id) && p.Day >= t.S.Day-7 {
@@ -575,7 +589,11 @@ func appointments(t *Tx, id string) string {
 			if hasStr(p.Excused, id) {
 				why = "You couldn't make it: you were held up, and your office rang to apologize."
 			}
-			missed = append(missed, fmt.Sprintf("- %s, %s: %s", p.Title, t.When(p.Day, p.Slot), why))
+			missed = append(missed, fmt.Sprintf("- %s, %s: %s", p.Title, t.Ago(p.Day, p.Slot), why))
+		}
+		// A meeting you agreed to, went to, and the attaché never came.
+		if p.Status == "missed" && p.Place != "" && hasStr(p.Invitees, id) && p.Day >= t.S.Day-7 && t.S.Where[whereKey(id, p.Day, p.Slot)] == p.Place {
+			missed = append(missed, fmt.Sprintf("- %s, %s: you went, and the attaché never turned up.", p.Title, t.Ago(p.Day, p.Slot)))
 		}
 	}
 	var b strings.Builder
@@ -612,41 +630,165 @@ func upcomingFor(t *Tx, id string) []planCode {
 // regulars is what this character has noticed about who comes to the places they're at
 // themselves, and when: the bartender knows Bill drops in on weekday evenings, because he's
 // there too. It comes straight from the routines that roll who's where, so what he says
-// matches who you'll find. He knows nothing about where they go otherwise.
+// matches who you'll find. He knows nothing about where they go otherwise. Regulars in the
+// room stay on the list, marked (#13). The past week's actual sightings come from the same
+// rolls (#12), so "he was in Wednesday" is true.
 func regulars(t *Tx, id string) string {
-	me := t.C.Char(id)
 	var out []string
-	for _, mine := range me.Routine {
-		if mine.P < 0.5 || mine.Place == "office" {
-			continue // only places they're a fixture at; the attaché's office isn't theirs
+	for _, ch := range t.C.Characters {
+		place, ok := RegularAt(t.C, id, ch.ID)
+		if !ok {
+			continue
 		}
-		for _, ch := range t.C.Characters {
-			if ch.ID == id {
-				continue
-			}
-			if t.S.Scene != nil && hasStr(t.S.Scene.Present, ch.ID) {
-				continue
-			}
-			for _, e := range ch.Routine {
-				if e.Place != mine.Place {
-					continue
-				}
-				slots, days := overlap(e.Slots, mine.Slots), overlap(e.Days, mine.Days)
-				if len(slots) == 0 || len(days) == 0 {
-					continue
-				}
-				label := ch.Descriptor
-				if k := t.knows(id, ch.ID); k != nil && k.Name {
-					label = ch.Name + ", " + ch.Descriptor
-				}
-				out = append(out, fmt.Sprintf("- %s: %s, %s %s (%s)", label, placeName(t, e.Place), dayWords(days), slotWords(slots), oftenWord(e.P)))
-			}
+		label := ch.Name + ", " + ch.Descriptor
+		here := ""
+		if t.S.Scene != nil && hasStr(t.S.Scene.Present, ch.ID) {
+			here = " (here now)"
+		}
+		for _, h := range habitLines(t, ch.ID, func(e RoutineEntry) bool { return regularEntry(t.C, id, e) }) {
+			out = append(out, fmt.Sprintf("- %s%s: %s%s", label, here, h, seenLately(t, id, ch.ID, place)))
 		}
 	}
 	if len(out) == 0 {
 		return ""
 	}
-	return "\nWHO COMES TO YOUR PLACES (what you've noticed while you're there yourself; you don't know where they go otherwise, unless they've told you; none of them is here now unless on the room list):\n" + strings.Join(out, "\n") + "\n"
+	return "\nWHO COMES TO YOUR PLACES (what you've noticed while you're there yourself; you don't know where they go otherwise, unless they've told you):\n" + strings.Join(out, "\n") + "\n"
+}
+
+// regularEntry: is this routine entry (someone else's) at a place and time where id is a fixture?
+func regularEntry(c *Content, id string, e RoutineEntry) bool {
+	for _, mine := range c.Char(id).Routine {
+		if mine.P >= 0.5 && mine.Place != "office" && mine.Place == e.Place && len(overlap(e.Slots, mine.Slots)) > 0 && len(overlap(e.Days, mine.Days)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// seenLately lists when, in the past week, the fixture id and the regular were both at the
+// place: real sightings, rolled the same way as everyone's whereabouts and then frozen.
+func seenLately(t *Tx, id, other, placeName string) string {
+	var seen []string
+	for d := max(0, t.S.Day-7); d <= t.S.Day; d++ {
+		for sl := 0; sl < 4; sl++ {
+			if d == t.S.Day && sl >= t.S.Slot {
+				continue
+			}
+			for _, mine := range t.C.Char(id).Routine {
+				if mine.P < 0.5 || mine.Place == "office" || !hasInt(mine.Slots, sl) || !hasInt(mine.Days, d%7) {
+					continue
+				}
+				if p := t.C.Place(mine.Place); p != nil && p.Name != placeName {
+					continue
+				}
+				if t.whereabouts(id, d, sl) == mine.Place && t.whereabouts(other, d, sl) == mine.Place {
+					seen = append(seen, t.Ago(d, sl))
+				}
+			}
+		}
+	}
+	if len(seen) == 0 {
+		return "; not seen there in the past week"
+	}
+	return "; seen there " + strings.Join(seen, "; ")
+}
+
+// habitLines describes routine entries in words: "Hotel Torni bar, weekdays in the evenings (often)".
+func habitLines(t *Tx, id string, keep func(RoutineEntry) bool) []string {
+	var out []string
+	for _, e := range t.C.Char(id).Routine {
+		if keep != nil && !keep(e) {
+			continue
+		}
+		out = append(out, fmt.Sprintf("%s, %s %s (%s)", placeName(t, e.Place), dayWords(e.Days), slotWords(e.Slots), oftenWord(e.P)))
+	}
+	return out
+}
+
+// habits is the character's own routine, so they know where they can be found and where
+// they'd suggest meeting (#11).
+func habits(t *Tx, id string) string {
+	lines := habitLines(t, id, func(e RoutineEntry) bool { return e.Place != "office" })
+	if len(lines) == 0 {
+		return "\nYOUR HABITS: you keep to home and work; no regular haunts in town.\n"
+	}
+	return "\nYOUR HABITS (where you can usually be found; suggest these when the attaché asks where to find you or where to meet; the rest of the time you're at home or work):\n- " + strings.Join(lines, "\n- ") + "\n"
+}
+
+// townAndDays gives every character the same fixed facts about the town's places (#19) and
+// the days ahead, labelled, so dates come out right (#12).
+func townAndDays(t *Tx) string {
+	var b strings.Builder
+	b.WriteString("\nPLACES IN TOWN (fixed facts; never move them):\n")
+	for _, p := range allPlaces(t) {
+		where := p.Address
+		if where == "" {
+			where = truncate(p.Desc, 140)
+		}
+		open := []string{}
+		for _, sl := range p.Open {
+			open = append(open, SlotNames[sl]+"s")
+		}
+		hours := ""
+		if len(open) > 0 {
+			hours = "; open " + strings.Join(open, ", ")
+		}
+		fmt.Fprintf(&b, "- %s: %s%s\n", p.Name, where, hours)
+	}
+	b.WriteString("DAYS AHEAD: " + strings.Join(daysAhead(t), "; ") + "\n")
+	return b.String()
+}
+
+func allPlaces(t *Tx) []*Place {
+	var out []*Place
+	for i := range t.C.Places {
+		if t.C.Places[i].Fixed {
+			out = append(out, &t.C.Places[i])
+		}
+	}
+	return append(out, t.S.Found...)
+}
+
+func placeNames(t *Tx) []string {
+	var out []string
+	for _, p := range allPlaces(t) {
+		out = append(out, p.Name)
+	}
+	return out
+}
+
+// daysAhead labels today and the next 13 days: "Mon 10 Jan (today)", "Wed 12 Jan (in 2 days)".
+func daysAhead(t *Tx) []string {
+	var out []string
+	for d := t.S.Day; d < t.S.Day+14; d++ {
+		out = append(out, shortDate(t.C, d)+" ("+relDays(d-t.S.Day)+")")
+	}
+	return out
+}
+
+func shortDate(c *Content, day int) string {
+	d := c.Date(day)
+	return fmt.Sprintf("%s %d %s", d.Weekday().String()[:3], d.Day(), d.Month().String()[:3])
+}
+
+func relDays(n int) string {
+	switch {
+	case n == 0:
+		return "today"
+	case n == 1:
+		return "tomorrow"
+	case n == -1:
+		return "yesterday"
+	case n > 1:
+		return fmt.Sprintf("in %d days", n)
+	}
+	return fmt.Sprintf("%d days ago", -n)
+}
+
+// Ago formats a day and part of the day with how far it is from now, so the model never has
+// to count: "Friday 7 January (3 days ago), evening".
+func (t *Tx) Ago(day, slot int) string {
+	return DateLabel(t.C, day) + " (" + relDays(day-t.S.Day) + "), " + SlotNames[slot]
 }
 
 func overlap(a, b []int) []int {
@@ -675,11 +817,18 @@ func dayWords(days []int) string {
 	names := []string{"Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"}
 	switch fmt.Sprint(days) {
 	case "[0 1 2 3 4 5 6]":
-		return "days"
+		return "every day"
 	case "[0 1 2 3 4]":
 		return "weekdays"
 	case "[5 6]":
 		return "weekends"
+	}
+	if len(days) == 6 {
+		for d := range 7 {
+			if !hasInt(days, d) {
+				return "every day but " + names[d][:len(names[d])-1]
+			}
+		}
 	}
 	var w []string
 	for _, d := range days {

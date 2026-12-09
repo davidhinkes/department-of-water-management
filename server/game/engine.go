@@ -198,6 +198,20 @@ func (t *Tx) whereabouts(id string, day, slot int) string {
 		return p
 	}
 	ch := t.C.Char(id)
+	// A meeting agreed face to face comes first (#10): they're there unless held up, and
+	// then they send apologies.
+	for _, p := range t.S.Plans {
+		if p.Place == "" || p.Day != day || p.Slot != slot || !hasStr(p.Invitees, id) || (p.Status != "confirmed" && p.Status != "done") || !p.Answers[id] {
+			continue
+		}
+		if t.roll("keeps "+p.ID+" "+id, 0.92) {
+			t.emit("WhereaboutsRolled", WhereaboutsRolled{Char: id, Day: day, Slot: slot, Place: p.Place})
+			return p.Place
+		}
+		t.emit("PlanExcused", PlanExcused{Plan: p.ID, Char: id})
+		t.emit("AssistantSaid", AssistantSaid{Speaker: "peg", Text: fmt.Sprintf("Message for you: %s was held up and can't make %s. Apologies, no reason given.", DisplayName(t.C, t.S, id), p.Title)})
+		break
+	}
 	place := ""
 	wd := day % 7
 	r := t.rand("where " + id)
@@ -270,6 +284,18 @@ func (t *Tx) GoTo(placeID string) error {
 		}
 	}
 	t.emit("SceneEntered", SceneEntered{Kind: "place", Place: placeID, Name: p.Name, Desc: p.Desc, Present: present})
+	// Walking in at the time of a meeting agreed for this place keeps it (#10).
+	for _, pl := range t.S.Plans {
+		if pl.Place == placeID && pl.Day == t.S.Day && pl.Slot == t.S.Slot && pl.Status == "confirmed" {
+			var came []string
+			for _, id := range pl.Invitees {
+				if hasStr(present, id) {
+					came = append(came, id)
+				}
+			}
+			t.emit("PlanStatus", PlanStatus{ID: pl.ID, Status: "done", Attendees: came})
+		}
+	}
 	return nil
 }
 
@@ -287,6 +313,9 @@ func (t *Tx) Attend(planID string) error {
 	}
 	if p.Day != t.S.Day || p.Slot != t.S.Slot {
 		return rule("That's booked for %s.", t.When(p.Day, p.Slot))
+	}
+	if p.Place != "" {
+		return t.GoTo(p.Place) // a meeting at a real place: just go there (#10)
 	}
 	var present []string
 	kind := "event"

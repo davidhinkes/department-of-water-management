@@ -194,3 +194,22 @@ and the budget never goes negative.
 - **Real named places keep their real facts** (opening hours, separate sauna sessions).
 - **Chats are ordinary game screens:** top bar and tabs (the sidebar on a computer) stay
   around a conversation, and the column doesn't change width.
+
+## Second playtest round (Dec 2026, GitHub issues #10 to #19)
+
+- **Meetings agreed face to face are real.** When a character and the attaché fix a place and
+  time, the reply's `arrange` (place from the town's places, a labelled day, a part of the
+  day) is checked by the engine (real, open, ahead) and becomes a confirmed meeting on the
+  calendar with the character committed. Their whereabouts then put them there 92% of the
+  time, whether the attaché walks in or uses the calendar; otherwise Peg gets their apologies.
+  If the attaché doesn't come, they remember waiting.
+- **Characters know their own habits** (`YOUR HABITS`) and suggest their own places to meet.
+- **Whereabouts are true or unknown.** Fixtures get real sightings of their regulars over the
+  past week, read from the same frozen rolls; everyone else says "I don't know" or gives a
+  plain guess. Regulars in the room stay on the list, marked "(here now)".
+- **Dates are labelled by the engine**: "Friday 7 January (3 days ago)", and a list of the
+  days ahead, so the model never counts.
+- **Places have one fixed address** given to every character (Ekberg, Bulevardi 9).
+- **Peg's leaking ceiling is hers**: it's no longer in the setting every character reads.
+- **Asides** start at exposure 2; a mildly pointed question gets none.
+- **Calendar badge** counts invitations awaiting an answer, never unconfirmed proposals.
