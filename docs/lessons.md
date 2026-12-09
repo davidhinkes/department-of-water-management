@@ -82,9 +82,9 @@ one else is present, arriving or just leaving. Background staff and strangers st
 ## L10. The bartender promised a woman who doesn't exist (Dec 2026, David)
 
 The bartender offered to introduce "a lady in a green dress," and she never appeared: the model
-invented her, and nothing in the engine could make that promise real. Introductions are now an
-engine action (`introduce`): a character can only introduce someone they actually know. If the
-person is in the room it happens on the spot (the attaché learns the name); otherwise a meeting
-goes on the calendar, arranged by the speaker, who comes along, and the person is very likely
-to show (85%). The prompt forbids mentioning or promising anyone outside the character's lists.
-Rule: any promise a character can make must map to something the engine can keep.
+invented her. Decision (David): the room is fixed the moment the attaché walks in. Nobody new
+arrives, and characters may not promise, fetch or point out anyone who isn't there. They can
+talk about people they know, but can't produce them. Introductions are an engine action
+(`introduce`) limited to people in the room whose names the speaker knows; the attaché learns
+the name on the spot. Rule: any promise a character can make must map to something the engine
+can keep. Characters will later interact with each other, which depends on this fixed roster.

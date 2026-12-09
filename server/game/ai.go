@@ -40,8 +40,7 @@ type npcReply struct {
 	} `json:"pitch"`
 	NewDetails []newDetail `json:"new_details"`
 	Introduce  *struct {
-		Who  string `json:"who"`
-		When string `json:"when"` // now | later
+		Who string `json:"who"`
 	} `json:"introduce"`
 }
 
@@ -177,7 +176,7 @@ HOW TO FILL THE RESPOND TOOL
 - exposure: how much the attaché just revealed about secret work: 0 ordinary talk; 1 oddly pointed questions about Soviets, officials or secrets; 2 hints at intelligence work or illicit plans; 3 openly admits spying, offers money for secrets, or describes something illegal.
 - cover_slip: 0 normally; 1 if the attaché seemed vague about water when it mattered; 2 if he plainly knows nothing about his supposed field.
 - new_details: when your reply just invented something new and specific that isn't already established (a sister in Tampere, a summer cottage, an old feud, a war story), list it so it stays true from now on. about: "self", or the person as they appear in your lists. text: one plain sentence in the third person. Only things you said truthfully; lies go in claims. Never espionage secrets. At most two; usually none.
-- introduce: only when your reply offers to introduce the attaché to someone. who: a person in the room or in OTHER PEOPLE YOU KNOW, as listed. when: "now" if they're in the room, otherwise "later" (you'll bring them to meet him). Leave it out otherwise.
+- introduce: only when your reply introduces the attaché to someone in the room whose name you know. who: that person, as listed. Leave it out otherwise. You can't introduce, promise or bring anyone who isn't in the room.
 - pitch: made=true only if the attaché explicitly asks you to secretly work for him, pass him information, or offers money or help in exchange for secrets. lever: the appeal he used (money, ideology, friendship, ego, pressure).
 `)
 	var u strings.Builder
@@ -193,19 +192,8 @@ HOW TO FILL THE RESPOND TOOL
 		u.WriteString("\nESTABLISHED TRUTHS ABOUT YOU (from earlier in the game; never contradict them):\n- " + strings.Join(ds, "\n- ") + "\n")
 	}
 	u.WriteString(othersKnown(t, id))
-	for _, p := range t.S.Plans {
-		if p.ArrangedBy == "" || p.Status != "confirmed" && p.Status != "done" {
-			continue
-		}
-		who := t.C.Char(p.Invitees[0]).Name
-		if p.ArrangedBy == id {
-			fmt.Fprintf(&u, "\nYou promised to introduce the attaché to %s, %s (%s).\n", who, t.When(p.Day, p.Slot), p.Status)
-		} else if hasStr(p.Invitees, id) {
-			fmt.Fprintf(&u, "\n%s introduced you to the attaché (or set up a meeting with him, %s).\n", t.C.Char(p.ArrangedBy).Name, t.When(p.Day, p.Slot))
-		}
-	}
 	if by := cs.IntroducedBy; by != "" {
-		fmt.Fprintf(&u, "\n%s introduced you to the attaché.\n", t.C.Char(by).Name)
+		fmt.Fprintf(&u, "\n%s introduced you to the attaché, so he knows your name.\n", t.C.Char(by).Name)
 	}
 	u.WriteString(sightings(t, id))
 	fmt.Fprintf(&u, "\nYOUR RELATIONSHIP WITH THE ATTACHÉ: %s\n", trustWords(cs.Trust))
@@ -280,7 +268,7 @@ HOW TO FILL THE RESPOND TOOL
 		"exposure":    map[string]any{"type": "integer", "enum": []any{0, 1, 2, 3}},
 		"cover_slip":  map[string]any{"type": "integer", "enum": []any{0, 1, 2}},
 		"pitch":       obj(map[string]any{"made": map[string]any{"type": "boolean"}, "lever": map[string]any{"type": "string", "enum": []any{"money", "ideology", "friendship", "ego", "pressure", "none"}}}, "made", "lever"),
-		"introduce":   obj(map[string]any{"who": str(), "when": map[string]any{"type": "string", "enum": []any{"now", "later"}}}, "who", "when"),
+		"introduce":   obj(map[string]any{"who": str()}, "who"),
 		"new_details": map[string]any{"type": "array", "items": obj(map[string]any{"about": str(), "text": str()}, "about", "text")},
 	}, "reply", "told_name", "facts", "trust", "claims", "exposure", "cover_slip", "pitch")}
 }
@@ -522,7 +510,7 @@ func roomRoster(t *Tx, id string) string {
 	if n == 0 {
 		b.WriteString("- nobody else you know; only staff and strangers in the background\n")
 	}
-	b.WriteString("Staff and anonymous strangers may be in the background, but never give them names or let them do anything that matters; if asked about someone not on this list, they're a stranger of no interest. Don't say that anyone else is here, has just left or is about to arrive. When you mention someone in the room, describe them the way the list does, so the attaché knows who you mean. Use a person's name only if the list gives it to you. Never mention, describe, promise or arrange anyone who isn't in this list or your OTHER PEOPLE YOU KNOW list; there is nobody else to introduce.\n")
+	b.WriteString("Staff and anonymous strangers may be in the background, but never give them names or let them do anything that matters; if asked about someone not on this list, they're a stranger of no interest. Don't say that anyone else is here, has just left or is about to arrive. When you mention someone in the room, describe them the way the list does, so the attaché knows who you mean. Use a person's name only if the list gives it to you. The room is fixed: nobody new will arrive while the attaché is here, so never promise to introduce, fetch or point out anyone who isn't on this list. You may talk about people from your OTHER PEOPLE YOU KNOW list, but they aren't here and you can't produce them. Never invent anyone else.\n")
 	return b.String()
 }
 

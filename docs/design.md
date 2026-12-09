@@ -131,3 +131,11 @@ facts, what they know of others). The rest grows in play:
 4. The attaché's files list the personal details he's heard.
 
 At most two proposals a line, 30 established details a person.
+
+## A room is fixed when you walk in (Dec 2026)
+
+Who is in a room is decided on arrival and doesn't change while you're there: nobody arrives,
+and characters can't promise, fetch or point out anyone who isn't present. They can talk about
+people they know elsewhere, but can't produce them. A character can introduce you to someone in
+the room whose name they know (you learn the name). This fixed roster is also the basis for
+characters interacting with each other later.

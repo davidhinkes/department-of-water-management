@@ -297,9 +297,6 @@ func (t *Tx) Attend(planID string) error {
 				continue
 			}
 			odds := 0.45 + 0.12*float64(c.Trust)
-			if p.ArrangedBy != "" {
-				odds = 0.85 // someone vouched for you
-			}
 			if _, settled := t.S.Where[whereKey(id, p.Day, p.Slot)]; !settled {
 				if t.roll("accept "+id, odds) {
 					t.emit("WhereaboutsRolled", WhereaboutsRolled{Char: id, Day: p.Day, Slot: p.Slot, Place: "plan:" + p.ID})
@@ -311,15 +308,7 @@ func (t *Tx) Attend(planID string) error {
 				present = append(present, id)
 			}
 		}
-		// Whoever arranged an introduction comes along to make it.
-		if by := p.ArrangedBy; by != "" {
-			if _, settled := t.S.Where[whereKey(by, p.Day, p.Slot)]; !settled {
-				t.emit("WhereaboutsRolled", WhereaboutsRolled{Char: by, Day: p.Day, Slot: p.Slot, Place: "plan:" + p.ID})
-			}
-			if t.S.Where[whereKey(by, p.Day, p.Slot)] == "plan:"+p.ID {
-				present = append(present, by)
-			}
-		}
+
 	} else {
 		for i := range t.C.Characters {
 			ch := &t.C.Characters[i]

@@ -609,31 +609,25 @@ func TestDetailsOnlyAboutPeopleTheSpeakerKnows(t *testing.T) {
 }
 
 func TestIntroductionsAreRealAndOnlyToPeopleTheyKnow(t *testing.T) {
+	intro := func(who string) npcReply {
+		return npcReply{Reply: "Let me introduce you.", Introduce: &struct {
+			Who string `json:"who"`
+		}{who}}
+	}
 	h := newHarness(t)
-	h.ai = fakeAI{role: "npc", out: npcReply{Reply: "I'll bring Bill by tomorrow.", Introduce: &struct {
-		Who  string `json:"who"`
-		When string `json:"when"`
-	}{"Bill Harmon", "later"}}}
-	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "place", Place: "torni", Name: "Hotel Torni bar", Present: []string{"salo"}}))
-	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Know anyone fun?") })
-	s := h.state()
-	var intro *Plan
-	for _, p := range s.Plans {
-		if p.ArrangedBy == "salo" {
-			intro = p
-		}
+	h.log = append(h.log, mkEvent(h, "SceneEntered", SceneEntered{Kind: "place", Place: "torni", Name: "Hotel Torni bar", Present: []string{"salo", "harmon"}}))
+	// Someone who isn't in the room can't be introduced, real or invented.
+	for _, who := range []string{"Arkady Volkov", "the lady in the green dress"} {
+		h.ai = fakeAI{role: "npc", out: intro(who)}
+		h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Anyone I should meet?") })
 	}
-	if intro == nil || intro.Status != "confirmed" || !hasStr(intro.Invitees, "harmon") || !s.Chars["harmon"].KnownName {
-		t.Fatalf("the bartender's introduction should be on the calendar: %+v", intro)
+	if s := h.state(); s.Chars["volkov"].IntroducedBy != "" || len(s.Plans) != len(LoadContent().Circuit) {
+		t.Fatal("introductions to people outside the room must do nothing")
 	}
-	// A made-up person can't be introduced.
-	h.ai = fakeAI{role: "npc", out: npcReply{Reply: "The lady in the green dress!", Introduce: &struct {
-		Who  string `json:"who"`
-		When string `json:"when"`
-	}{"the lady in the green dress", "later"}}}
-	n := len(h.state().Plans)
-	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Anyone else?") })
-	if len(h.state().Plans) != n {
-		t.Fatal("nobody can introduce a person who doesn't exist")
+	// Someone in the room, whose name the bartender knows: introduced on the spot.
+	h.ai = fakeAI{role: "npc", out: intro("Bill Harmon")}
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "salo", "Who's the loud one?") })
+	if s := h.state(); s.Chars["harmon"].IntroducedBy != "salo" || !s.Chars["harmon"].KnownName {
+		t.Fatal("the bartender should introduce Bill, who's right there")
 	}
 }
