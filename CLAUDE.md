@@ -49,6 +49,8 @@ scripts/playthrough.py    every screen at phone size -> shots/
 - `npm run build`, `npm run dev` (proxies /api to :8080)
 - `cd server && go test ./...` (`PG_TEST_URL=...` also tests the Postgres store)
 - `python3 scripts/playthrough.py http://localhost:8080/` and look at `shots/`
+- `python3 scripts/keyboard_chat.py http://localhost:8080/` chats by keyboard only and fails if the
+  message box loses focus after Enter
 - `python3 scripts/overlaps.py http://localhost:8080/` fails on overlapping text or controls at
   390px and 320px (run the server with `PER_IP_PER_MINUTE=100000` locally)
 - Run shell tests with `set -o pipefail` (Mens Rea L28).
@@ -64,6 +66,8 @@ per interrogation answer, and an occasional memory summary when leaving a scene.
 
 ## Conventions
 
+- Chat screens (a conversation, Peg, an interrogation) update in place: `render` rebuilds off-screen and
+  swaps in everything except the message box, so focus and the phone keyboard stay put.
 - Model text reaches the page only through `textContent` (the `h()` helper). `html` is only
   for our own SVG.
 - Screens: phones are the main target; at 760px+ the column widens and grids gain columns, and at

@@ -39,6 +39,11 @@ let pending: { where: "talk" | "peg" | "answer"; text: string } | null = null; /
 let drafts: Record<string, string> = {}; // unsent text per composer, kept across renders and errors
 let lastNotices: { who: string; items: string[] } | null = null;
 let calView: "mine" | "invites" = "mine";
+// Screens draw into `root`. Normally that's #app; for chat updates render builds off-screen and
+// swaps in only the parts that changed, so the message box keeps focus and the keyboard.
+let root: HTMLElement;
+let lastScreen = "";
+const composers: Record<string, HTMLTextAreaElement> = {};
 let talkingTo = ""; // handle of the person in the open conversation
 let openFile = "";
 let busy = false;
@@ -72,7 +77,10 @@ async function act(a: Record<string, string>, thinking = "", draftKey = "") {
   const chat = a.action === "talk" ? "talk" : a.action === "assistant" ? "peg" : a.action === "answer" ? "answer" : null;
   // A sent line leaves its box at once; it comes back only if sending fails.
   const sent = draftKey ? drafts[draftKey] : undefined;
-  if (draftKey) delete drafts[draftKey];
+  if (draftKey) {
+    delete drafts[draftKey];
+    if (composers[draftKey]) composers[draftKey].value = "";
+  }
   if (chat) {
     pending = { where: chat, text: a.text };
     render();
@@ -87,7 +95,10 @@ async function act(a: Record<string, string>, thinking = "", draftKey = "") {
     if (a.action !== "talk") for (const n of notes) toast(n);
   } catch (e) {
     pending = null;
-    if (draftKey && sent !== undefined && !drafts[draftKey]) drafts[draftKey] = sent;
+    if (draftKey && sent !== undefined && !drafts[draftKey]) {
+      drafts[draftKey] = sent;
+      if (composers[draftKey] && !composers[draftKey].value) composers[draftKey].value = sent;
+    }
     toast((e as Error).message, true);
     render();
   } finally {
@@ -134,7 +145,9 @@ function hideThinking() {
 function composer(key: string, placeholder: string, send: (text: string) => void): HTMLElement {
   const ta = h("textarea", { rows: 2, placeholder, enterkeyhint: "send" }) as HTMLTextAreaElement;
   ta.value = drafts[key] || "";
+  composers[key] = ta;
   ta.addEventListener("input", () => (drafts[key] = ta.value));
+  // While a reply is on its way you can keep typing; Enter waits until it arrives.
   const go = () => {
     const v = ta.value.trim();
     if (!v || busy) return;
@@ -146,7 +159,7 @@ function composer(key: string, placeholder: string, send: (text: string) => void
       go();
     }
   });
-  return h("div", { class: "composer" }, ta, h("button", { class: "send", onclick: go, "aria-label": "Send" }, "Say"));
+  return h("div", { class: "composer", "data-key": key }, ta, h("button", { class: "send", onclick: go, "aria-label": "Send" }, "Say"));
 }
 
 function scrollDown(el: HTMLElement) {
@@ -155,13 +168,50 @@ function scrollDown(el: HTMLElement) {
 
 // ---------- screens ----------
 
+// Which chat screen is showing, if any: its message box's key.
+function screenKey(): string {
+  if (!view) return "";
+  if (view.interrogation) return view.interrogation.active ? "answer" : "";
+  if (view.over) return "";
+  if (talkingTo && view.scene?.present?.some((p) => p.id === talkingTo)) return "talk:" + talkingTo;
+  return tab === "desk" ? "peg" : "";
+}
+
 function render() {
+  const key = screenKey();
+  const live = key && key === lastScreen ? app.querySelector<HTMLElement>(`.composer[data-key="${key}"]`) : null;
+  if (live) {
+    // Same chat screen: rebuild off-screen and swap in everything except the message box.
+    const keepBox = composers[key];
+    const tmp = document.createElement("div");
+    root = tmp;
+    draw();
+    root = app;
+    composers[key] = keepBox;
+    for (const sel of [".topbar", ".tabs", ".convo-head", ".desk-head", ".transcript"]) {
+      const old = app.querySelector(sel), fresh = tmp.querySelector(sel);
+      if (old && fresh) old.replaceWith(fresh);
+    }
+    const tr = app.querySelector<HTMLElement>(".transcript");
+    if (tr) scrollDown(tr);
+    return;
+  }
   // Keep the scroll position when re-rendering the same tab, so actions don't jump to the top.
   const oldMain = app.querySelector(".main");
   const keep = oldMain && oldMain.getAttribute("data-tab") === tab ? oldMain.scrollTop : 0;
   app.replaceChildren();
+  root = app;
+  draw();
+  lastScreen = key;
+  const main = app.querySelector<HTMLElement>(".main");
+  if (main && keep && tab !== "desk") main.scrollTop = keep;
+  // On a computer, opening a chat puts the cursor in the box right away.
+  if (key && matchMedia("(hover: hover)").matches) composers[key]?.focus({ preventScroll: true });
+}
+
+function draw() {
   // Game screens are one fixed-height column: top bar, scrolling middle, tab bar. Nothing floats.
-  app.classList.toggle("game", !!view && !view.over && !view.interrogation && !(talkingTo && view.scene));
+  if (root === app) app.classList.toggle("game", !!view && !view.over && !view.interrogation && !(talkingTo && view.scene));
   if (!view) return title();
   if (view.interrogation) return interrogation(view);
   if (view.over) return ending(view);
@@ -169,12 +219,11 @@ function render() {
   talkingTo = "";
 
   maybeBriefing(view);
-  app.append(topbar(view));
+  root.append(topbar(view));
   const main = h("main", { class: "main", "data-tab": tab });
-  app.append(main);
+  root.append(main);
   ({ town, desk, calendar, files, hq } as Record<string, (v: View, m: HTMLElement) => void>)[tab](view, main);
-  app.append(tabs(view));
-  if (keep && tab !== "desk") main.scrollTop = keep;
+  root.append(tabs(view));
 }
 
 function title() {
@@ -194,7 +243,7 @@ function title() {
       hideThinking();
     }
   };
-  app.append(
+  root.append(
     h("div", { class: "title" },
       h("div", { class: "stamp" }, "Helsinki · 1977"),
       h("div", { class: "rating" }, "For adults: drink, smoke, vice and bad decisions"),
@@ -386,7 +435,7 @@ function conversation(v: View) {
   if (!lines.length && !pending) box.append(h("p", { class: "empty" }, "You haven't spoken before."));
   if (lastNotices?.who === talkingTo) box.append(h("div", { class: "notices" }, ...lastNotices.items.map((n) => h("span", { class: "notice" }, n))));
   if (pending?.where === "talk") box.append(...typing(pending.text, ref.label));
-  app.append(
+  root.append(
     h("div", { class: "convo" },
       h("header", { class: "convo-head" },
         h("button", { class: "back", onclick: () => { talkingTo = ""; render(); } }, "←"),
@@ -539,7 +588,7 @@ function interrogation(v: View) {
     else box.append(h("div", { class: "line " + (l.speaker === "you" ? "mine" : "theirs") }, h("div", { class: "who" }, l.speaker === "you" ? "You" : "The inspector"), h("div", { class: "text" }, l.text)));
   }
   if (pending?.where === "answer") box.append(...typing(pending.text, "The inspector"));
-  app.append(h("div", { class: "convo interro" },
+  root.append(h("div", { class: "convo interro" },
     h("header", { class: "convo-head" }, h("div", {}, h("div", { class: "cname" }, "Ratakatu 12"), h("div", { class: "cwhere" }, i.active ? `Security Police headquarters · question ${Math.min(i.answers + 1, v.questions + 1)} of ${v.questions + 1}` : "Security Police headquarters"))),
     box,
     i.active ? composer("answer", "Your answer…", (text) => act({ action: "answer", text }, "", "answer")) : h("div", { class: "composer" }, h("button", { class: "primary wide", onclick: () => act({ action: "close_interrogation" }) }, i.outcome === "expelled" ? "Read the cable" : "Back to work")),
@@ -549,7 +598,7 @@ function interrogation(v: View) {
 
 function ending(v: View) {
   const e = v.end!;
-  app.append(h("div", { class: "title ending" },
+  root.append(h("div", { class: "title ending" },
     h("div", { class: "stamp" }, e.reason === "expelled" ? "Persona non grata" : "Quarterly review"),
     h("h1", {}, h("span", { class: "water" }, e.grade.toUpperCase())),
     h("p", { class: "lede" }, v.cables[0]?.text || ""),

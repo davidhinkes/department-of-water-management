@@ -18,6 +18,7 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L9 | Characters described people who weren't in the room | test `TestCharactersSeeTheSameRoom` |
 | L10 | The bartender promised a woman who doesn't exist | test `TestIntroductionsAreRealAndOnlyToPeopleTheyKnow` |
 | L11 | Event summaries leaked internal ids | test `TestRandomPlayKeepsInvariants` |
+| L12 | The message box lost focus after every line | `scripts/keyboard_chat.py` |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -99,3 +100,12 @@ random moves offline and checks after every one that replay is deterministic, th
 null lists, nothing hidden leaks and the budget never goes negative. Rule: when a struct that
 holds ids is embedded in the view, clear every id field and map it to names; add new fields
 to the random test's leak list.
+
+## L12. The message box lost focus after every line (Dec 2026, David)
+
+Every reply re-rendered the whole screen, which replaced the text box, so you had to tap it
+again after each line (and the phone keyboard closed). Chat screens now update in place: the
+new screen is built off-screen and everything except the message box is swapped in. You can
+keep typing while a reply is on its way; Enter sends once it arrives. Guard:
+`scripts/keyboard_chat.py` types and presses Enter several times on Peg and a person, at phone
+and desktop sizes, and fails if focus is lost or typed text disappears.
