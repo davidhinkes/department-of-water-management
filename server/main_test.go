@@ -169,3 +169,24 @@ func TestAdminNeedsToken(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminCallNeedsToken(t *testing.T) {
+	s := &server{content: game.LoadContent(), store: newMemStore(), ai: game.MockAI{}, perIP: map[string][]time.Time{}, locks: map[string]*gameLock{}}
+	h := s.routes()
+	body := `{"Role":"npc","Prompt":"Attaché: hi"}`
+	for _, tc := range []struct {
+		token, header string
+		want          int
+	}{{"", "", 404}, {"sekrit", "Bearer nope", 404}, {"sekrit", "Bearer sekrit", 200}} {
+		s.adminToken = tc.token
+		req := httptest.NewRequest("POST", "/api/admin/call", strings.NewReader(body))
+		if tc.header != "" {
+			req.Header.Set("Authorization", tc.header)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != tc.want {
+			t.Errorf("token %q header %q: got %d, want %d", tc.token, tc.header, rec.Code, tc.want)
+		}
+	}
+}

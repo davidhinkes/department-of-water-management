@@ -72,6 +72,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/games/{id}", s.auth(s.getGame))
 	mux.HandleFunc("POST /api/games/{id}/act", s.auth(s.act))
 	mux.HandleFunc("GET /api/admin/recent", s.adminRecent)
+	mux.HandleFunc("POST /api/admin/call", s.adminCall)
 	mux.Handle("/", staticHandler(s.staticDir))
 	return mux
 }

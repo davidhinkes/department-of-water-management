@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/json"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -76,4 +78,26 @@ func (s *server) adminRecent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, games)
+}
+
+// adminCall sends one prompt straight to the model, for evaluating prompts against the real
+// thing (old prompt vs new) without a key on the machine doing the evaluating.
+func (s *server) adminCall(w http.ResponseWriter, r *http.Request) {
+	want := "Bearer " + s.adminToken
+	if s.adminToken == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte(want)) != 1 {
+		writeJSON(w, 404, map[string]string{"error": "not found"})
+		return
+	}
+	var req game.Request
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+		writeJSON(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
+	out, err := s.ai.Call(r.Context(), req)
+	if err != nil {
+		writeJSON(w, 502, map[string]string{"error": err.Error()})
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(out)
 }
