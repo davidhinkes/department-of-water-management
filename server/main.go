@@ -10,7 +10,6 @@
 //	DATABASE_URL        Postgres; without it, games live in memory and vanish on restart
 //	PORT                default 8080
 //	STATIC_DIR          built client, default ./dist
-//	ADMIN_TOKEN         optional; enables GET /api/admin/recent (bearer token) for investigating games
 //	ACCESS_CODE         optional; when set, every /api call must send it (X-Access-Code)
 //	MODEL_QUICK         default claude-haiku-5-5
 //	MODEL_DEFAULT       default claude-sonnet-5-5
@@ -54,7 +53,6 @@ type server struct {
 	aiKind     string
 	staticDir  string
 	accessCode string
-	adminToken string
 	dailyLimit int
 	perMinute  int
 
@@ -71,8 +69,6 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/games", s.auth(s.newGame))
 	mux.HandleFunc("GET /api/games/{id}", s.auth(s.getGame))
 	mux.HandleFunc("POST /api/games/{id}/act", s.auth(s.act))
-	mux.HandleFunc("GET /api/admin/recent", s.adminRecent)
-	mux.HandleFunc("POST /api/admin/call", s.adminCall)
 	mux.Handle("/", staticHandler(s.staticDir))
 	return mux
 }
@@ -333,7 +329,7 @@ func newServer(ctx context.Context) (*server, error) {
 	fmt.Sscanf(env("DAILY_REQUEST_LIMIT", "3000"), "%d", &limit)
 	perMinute := 40
 	fmt.Sscanf(env("PER_IP_PER_MINUTE", "40"), "%d", &perMinute)
-	s := &server{content: game.LoadContent(), staticDir: env("STATIC_DIR", "./dist"), accessCode: os.Getenv("ACCESS_CODE"), adminToken: os.Getenv("ADMIN_TOKEN"),
+	s := &server{content: game.LoadContent(), staticDir: env("STATIC_DIR", "./dist"), accessCode: os.Getenv("ACCESS_CODE"),
 		dailyLimit: limit, perMinute: perMinute, perIP: map[string][]time.Time{}, locks: map[string]*gameLock{}}
 	if url := os.Getenv("DATABASE_URL"); url != "" {
 		pg, err := newPGStore(ctx, url)

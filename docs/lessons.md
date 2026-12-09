@@ -132,4 +132,5 @@ Measured on Haiku with last night's exact scene, ten tries each: the old prompt 
 people 10 times out of 10, the new one 0 out of 10 (one reply used the real habits: "you'll
 get a better crowd Friday"). The engine still checks: every reply declares who it places in
 the room (`here_now`), and anyone absent is recorded as a `GhostFlagged` event, an alarm we
-can count, without retrying. Found by reading real game logs via `GET /api/admin/recent`.
+can count, without retrying. Found by reading real game logs through a temporary admin route (since removed; it's in git
+history at 08218a0 with `scripts/prompt_eval.py`, if an investigation needs it again).
