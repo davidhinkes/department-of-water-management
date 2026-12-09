@@ -52,6 +52,9 @@ scripts/playthrough.py    every screen at phone size -> shots/
 - `python3 scripts/overlaps.py http://localhost:8080/` fails on overlapping text or controls at
   390px and 320px (run the server with `PER_IP_PER_MINUTE=100000` locally)
 - Run shell tests with `set -o pipefail` (Mens Rea L28).
+- Tests never spend tokens: Go tests use `MockAI`/`fakeAI`, `TestMain` drops `ANTHROPIC_API_KEY`,
+  and `claudeAI.Call` refuses under `go test` (`TestTestsNeverCallRealClaude`). The screen scripts
+  refuse a server whose `/api/health` says `ai: claude` unless given `--live`.
 
 ## Models
 

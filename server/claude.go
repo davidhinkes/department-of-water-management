@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"testing"
 	"time"
 
 	"github.com/davidhinkes/department-of-water-management/server/game"
@@ -22,6 +23,11 @@ type claudeAI struct {
 }
 
 func (c *claudeAI) Call(ctx context.Context, r game.Request) (json.RawMessage, error) {
+	// Tripwire: tests must never spend real tokens. Inside `go test` this refuses every call,
+	// whatever the environment holds.
+	if testing.Testing() {
+		return nil, fmt.Errorf("real Claude call attempted during tests (%s)", r.Role)
+	}
 	if err := c.limit(); err != nil {
 		return nil, err
 	}

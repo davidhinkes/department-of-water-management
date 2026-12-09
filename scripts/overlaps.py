@@ -10,6 +10,9 @@ import json, os, sys, urllib.request
 from playwright.sync_api import sync_playwright
 
 URL = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8090/").rstrip("/")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from offline_guard import require_offline  # noqa: E402
+require_offline(URL)
 OUT = "shots/overlaps"
 os.makedirs(OUT, exist_ok=True)
 
