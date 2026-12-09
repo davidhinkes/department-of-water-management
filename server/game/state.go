@@ -195,6 +195,13 @@ type (
 		Char  string `json:"char"`
 		Level int    `json:"level"`
 	}
+	// GhostFlagged records a character's draft reply that placed people in the room who
+	// weren't there (L13). It changes nothing in the game; it's there to be counted.
+	GhostFlagged struct {
+		Char   string   `json:"char"`
+		Ghosts []string `json:"ghosts"`
+		Draft  string   `json:"draft"`
+	}
 	DiceRolled struct {
 		Purpose string  `json:"purpose"`
 		Odds    float64 `json:"odds"`
@@ -441,6 +448,8 @@ func (s *State) Apply(e Event) error {
 		}
 	case "InterroClosed":
 		s.Interro = nil
+	case "GhostFlagged":
+		// A record only.
 	case "GameEnded":
 		var p GameEnded
 		dec(&p)

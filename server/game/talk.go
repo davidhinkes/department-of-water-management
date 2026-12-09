@@ -55,6 +55,7 @@ func (t *Tx) callNPC(ctx context.Context, id, pitchOutcome string) (npcReply, er
 		if len(ghosts) == 0 {
 			return r, nil
 		}
+		t.emit("GhostFlagged", GhostFlagged{Char: id, Ghosts: ghosts, Draft: truncate(r.Reply, 600)})
 		if try == 1 {
 			r.Reply = cutMentions(t, r.Reply, ghosts)
 			return r, nil
