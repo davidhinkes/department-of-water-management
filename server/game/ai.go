@@ -192,6 +192,7 @@ HOW TO FILL THE RESPOND TOOL
 		u.WriteString("\nESTABLISHED TRUTHS ABOUT YOU (from earlier in the game; never contradict them):\n- " + strings.Join(ds, "\n- ") + "\n")
 	}
 	u.WriteString(othersKnown(t, id))
+	u.WriteString(askedAbout(t, id))
 	if by := cs.IntroducedBy; by != "" {
 		fmt.Fprintf(&u, "\n%s introduced you to the attaché, so he knows your name.\n", t.C.Char(by).Name)
 	}
@@ -477,7 +478,6 @@ Fill in:
 // not listed is not here.
 func roomRoster(t *Tx, id string) string {
 	sc := t.S.Scene
-	me := t.C.Char(id)
 	var b strings.Builder
 	b.WriteString("\nWHO IS IN THE ROOM (this list is complete; everyone here can see everyone else):\n")
 	b.WriteString("- the attaché, talking to you\n")
@@ -488,7 +488,7 @@ func roomRoster(t *Tx, id string) string {
 		}
 		ch := t.C.Char(o)
 		line := ch.Descriptor
-		if k := me.KnowsAbout(o); k != nil {
+		if k := t.knows(id, o); k != nil {
 			if k.Name {
 				line = fmt.Sprintf("%s, %s", ch.Name, ch.Descriptor)
 			}
@@ -517,9 +517,9 @@ func roomRoster(t *Tx, id string) string {
 // othersKnown is what this character knows or believes about people who aren't in the room.
 // It differs from person to person: names, cover stories and secrets are not shared knowledge.
 func othersKnown(t *Tx, id string) string {
-	me := t.C.Char(id)
 	var b strings.Builder
-	for _, k := range me.Knows {
+	for _, other := range t.knownPeople(id) {
+		k := t.knows(id, other)
 		if t.S.Scene != nil && hasStr(t.S.Scene.Present, k.Who) {
 			continue
 		}
@@ -543,7 +543,6 @@ func othersKnown(t *Tx, id string) string {
 // sightings is what this character has personally seen the attaché do: who they saw him
 // talking to, where and when. Only things they were there for.
 func sightings(t *Tx, id string) string {
-	me := t.C.Char(id)
 	var out []string
 	for _, ch := range t.C.Characters {
 		if ch.ID == id {
@@ -561,7 +560,7 @@ func sightings(t *Tx, id string) string {
 				continue
 			}
 			label := ch.Descriptor
-			if k := me.KnowsAbout(ch.ID); k != nil && k.Name {
+			if k := t.knows(id, ch.ID); k != nil && k.Name {
 				label = ch.Name
 			}
 			when := "just now"

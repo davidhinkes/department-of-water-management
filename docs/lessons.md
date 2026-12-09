@@ -17,6 +17,7 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L8 | The tab bar jumped up and down on phones | layout rule + `scripts/overlaps.py` |
 | L9 | Characters described people who weren't in the room | test `TestCharactersSeeTheSameRoom` |
 | L10 | The bartender promised a woman who doesn't exist | test `TestIntroductionsAreRealAndOnlyToPeopleTheyKnow` |
+| L11 | Event summaries leaked internal ids | test `TestRandomPlayKeepsInvariants` |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -88,3 +89,13 @@ talk about people they know, but can't produce them. Introductions are an engine
 (`introduce`) limited to people in the room whose names the speaker knows; the attaché learns
 the name on the spot. Rule: any promise a character can make must map to something the engine
 can keep. Characters will later interact with each other, which depends on this fixed roster.
+
+## L11. Event summaries leaked internal ids (Dec 2026, random-play test)
+
+The after-event summary added `talked` and `learned` to Plan, and the view sent the Plan
+through, so a stranger you'd talked to at an event showed up as `"halme"` in the browser's
+data (same class as L1). Found by `TestRandomPlayKeepsInvariants`, which plays hundreds of
+random moves offline and checks after every one that replay is deterministic, the view has no
+null lists, nothing hidden leaks and the budget never goes negative. Rule: when a struct that
+holds ids is embedded in the view, clear every id field and map it to names; add new fields
+to the random test's leak list.

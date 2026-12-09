@@ -9,6 +9,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"time"
 )
 
@@ -64,8 +65,9 @@ type Character struct {
 	Secrets      []Secret       `json:"secrets"`
 	OnlyAtEvents []string       `json:"only_at_events"`
 	WaterExpert  bool           `json:"water_expert"`
-	Look         map[string]any `json:"look"`  // how the client draws their portrait
-	Knows        []Know         `json:"knows"` // what they know or believe about others: asymmetric
+	Look         map[string]any `json:"look"`    // how the client draws their portrait
+	Knows        []Know         `json:"knows"`   // what they know or believe about others: asymmetric
+	Aliases      []string       `json:"aliases"` // how people may refer to them (names, distinctive descriptions)
 }
 
 // Know is one character's knowledge of another: whether they know the name, and what they
@@ -132,9 +134,10 @@ type Content struct {
 	Circuit       []Circuit     `json:"circuit"`
 	Signs         []Sign        `json:"signs"`
 
-	start time.Time
-	chars map[string]*Character
-	place map[string]*Place
+	start     time.Time
+	chars     map[string]*Character
+	mentionRe map[string]*regexp.Regexp
+	place     map[string]*Place
 }
 
 // LoadContent parses and validates the world. It panics on bad content: a broken world
@@ -158,6 +161,7 @@ func ParseContent(b []byte) (*Content, error) {
 	}
 	c.start = t
 	c.chars = map[string]*Character{}
+	c.mentionRe = map[string]*regexp.Regexp{}
 	c.place = map[string]*Place{}
 	for i := range c.Places {
 		c.place[c.Places[i].ID] = &c.Places[i]
@@ -169,6 +173,7 @@ func ParseContent(b []byte) (*Content, error) {
 			return nil, fmt.Errorf("duplicate character %s", ch.ID)
 		}
 		c.chars[ch.ID] = ch
+		c.mentionRe[ch.ID] = mentionPattern(ch)
 		for _, f := range ch.Facts {
 			facts[f.ID] = true
 		}

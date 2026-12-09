@@ -112,8 +112,9 @@ type State struct {
 	Signs      []Cable // warning signs you've noticed, by day
 	SignsSeen  int     // how many of the content's signs have shown
 	Detentions int
-	Found      []*Place            // places the player went to on their own, added to their map
-	Canon      map[string][]Detail // truths established in play, by the character they're about
+	Found      []*Place                   // places the player went to on their own, added to their map
+	Canon      map[string][]Detail        // truths established in play, by the character they're about
+	Rels       map[string]map[string]*Rel // what characters have learned about each other in play
 	Interro    *Interrogation
 	Over       bool
 	EndReason  string
@@ -397,6 +398,17 @@ func (s *State) Apply(e Event) error {
 			d.KnownBy = append(d.KnownBy, Attache)
 		}
 		s.Canon[p.About] = append(s.Canon[p.About], d)
+	case "Acquainted":
+		var p Acquainted
+		dec(&p)
+		s.rel(p.A, p.B).Name, s.rel(p.A, p.B).How = true, p.How
+		s.rel(p.B, p.A).Name, s.rel(p.B, p.A).How = true, p.How
+	case "DetailSpread":
+		var p DetailSpread
+		dec(&p)
+		if ds := s.Canon[p.About]; p.Index >= 0 && p.Index < len(ds) && !contains(ds[p.Index].KnownBy, p.To) {
+			ds[p.Index].KnownBy = append(ds[p.Index].KnownBy, p.To)
+		}
 	case "PlaceFound":
 		var p PlaceFound
 		dec(&p)

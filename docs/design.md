@@ -139,3 +139,26 @@ and characters can't promise, fetch or point out anyone who isn't present. They 
 people they know elsewhere, but can't produce them. A character can introduce you to someone in
 the room whose name they know (you learn the name). This fixed roster is also the basis for
 characters interacting with each other later.
+
+## Relationships that hold across rooms (Dec 2026)
+
+Five records keep the social world consistent, and a character only ever sees their own slice:
+
+1. **A fixed cast list.** Only content characters exist. Every person a character or the
+   player mentions is resolved to a cast member (names case-sensitive, descriptions not, from
+   content `aliases`); anything unresolvable is dropped. Background strangers stay nameless.
+2. **The truth about each person:** written background plus details established in play,
+   each with who knows it.
+3. **A who-knows-whom map** (`knows` in content, plus `Rels` built in play). People who meet at
+   an event may learn each other's names (`Acquainted`), and established details spread each
+   night along ties (`DetailSpread`, 12% per tie per night), so knowledge travels by gossip.
+4. **Where everyone actually was:** frozen per slot. A character knows where someone was only
+   if they were in the same place at the same time.
+5. **Each person's own record:** claims (lies included), rumors about the attaché, what they've
+   seen him do, and memory of earlier conversations.
+
+When the player mentions someone who isn't in the room, the speaker gets exactly what they
+know or believe about that person, where they've personally seen them lately, or that they've
+never heard of them. `TestRandomPlayKeepsInvariants` plays hundreds of random moves and checks
+after each that replay is deterministic, lists are never null, no internal id or secret leaks
+and the budget never goes negative.

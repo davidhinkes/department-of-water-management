@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -280,18 +281,15 @@ func unname(reply string, ch *Character) string {
 		subj, poss = "she", "her"
 	}
 	Subj := strings.ToUpper(subj[:1]) + subj[1:]
-	names := append([]string{ch.Name}, strings.Fields(ch.Name)...)
-	for _, n := range names {
+	for _, n := range append([]string{ch.Name}, strings.Fields(ch.Name)...) {
 		if len(n) < 3 {
 			continue
 		}
-		reply = strings.ReplaceAll(reply, n+"'s", poss)
-		reply = strings.ReplaceAll(reply, "("+n+" ", "("+Subj+" ")
-		reply = strings.ReplaceAll(reply, ". "+n+" ", ". "+Subj+" ")
-		if strings.HasPrefix(reply, n+" ") {
-			reply = Subj + reply[len(n):]
-		}
-		reply = strings.ReplaceAll(reply, " "+n+" ", " "+subj+" ")
+		q := regexp.QuoteMeta(n)
+		reply = regexp.MustCompile(`\b`+q+`'s\b`).ReplaceAllString(reply, poss)
+		// Sentence or stage-direction start: capitalized pronoun; anywhere else: lower case.
+		reply = regexp.MustCompile(`(^|[.!?(]\s*)`+q+`\b`).ReplaceAllString(reply, "${1}"+Subj)
+		reply = regexp.MustCompile(`\b`+q+`\b`).ReplaceAllString(reply, subj)
 	}
 	return reply
 }
@@ -348,13 +346,12 @@ func (t *Tx) resolvePerson(speaker, ref string) string {
 	if ref == "" || ref == "self" || ref == "me" || ref == "myself" {
 		return speaker
 	}
-	me := t.C.Char(speaker)
 	for _, ch := range t.C.Characters {
 		if ch.ID == speaker {
 			continue
 		}
 		visible := t.S.Scene != nil && hasStr(t.S.Scene.Present, ch.ID)
-		if !visible && me.KnowsAbout(ch.ID) == nil {
+		if !visible && t.knows(speaker, ch.ID) == nil {
 			continue
 		}
 		name := strings.ToLower(ch.Name)
@@ -370,7 +367,7 @@ func (t *Tx) resolvePerson(speaker, ref string) string {
 // if the speaker actually knows the other person's name.
 func (t *Tx) introduce(speaker, ref string) {
 	who := t.resolvePerson(speaker, ref)
-	k := t.C.Char(speaker).KnowsAbout(who)
+	k := t.knows(speaker, who)
 	if who == "" || who == speaker || k == nil || !k.Name || t.S.Scene == nil || !hasStr(t.S.Scene.Present, who) {
 		return
 	}

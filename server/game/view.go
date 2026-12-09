@@ -172,7 +172,8 @@ func BuildView(c *Content, s *State, notices []string) View {
 			continue
 		}
 		pv := PlanView{Plan: *p, When: When(c, p.Day, p.Slot), Now: p.Day == s.Day && p.Slot == s.Slot}
-		pv.Invitees, pv.Attendees = nil, nil
+		// Internal ids never reach the client (L1, L11): names are mapped below.
+		pv.Invitees, pv.Attendees, pv.Talked, pv.Learned = nil, nil, nil, nil
 		for _, a := range p.Invitees {
 			pv.Invitees = append(pv.Invitees, Handle(s, a))
 		}

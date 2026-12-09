@@ -91,3 +91,59 @@ func TestClientIPUsesProxyEntry(t *testing.T) {
 		t.Fatalf("got %s", got)
 	}
 }
+
+func TestAccessCodeIsEnforced(t *testing.T) {
+	s := &server{content: game.LoadContent(), store: newMemStore(), ai: game.MockAI{}, staticDir: t.TempDir(), accessCode: "sauna",
+		dailyLimit: 100, perMinute: 40, perIP: map[string][]time.Time{}, locks: map[string]*gameLock{}}
+	ts := httptest.NewServer(s.routes())
+	defer ts.Close()
+	if code, _ := post(t, ts.URL+"/api/games", map[string]string{}); code != 401 {
+		t.Fatalf("no code: got %d", code)
+	}
+	req, _ := http.NewRequest("POST", ts.URL+"/api/games", strings.NewReader("{}"))
+	req.Header.Set("X-Access-Code", "sauna")
+	r, _ := http.DefaultClient.Do(req)
+	if r.StatusCode != 200 {
+		t.Fatalf("right code: got %d", r.StatusCode)
+	}
+}
+
+func TestBadRequestsAreRefusedCleanly(t *testing.T) {
+	ts := testServer(t, newMemStore())
+	if code, _ := post(t, ts.URL+"/api/games/notagame/act", map[string]string{"action": "wait"}); code != 404 {
+		t.Fatalf("bad id: %d", code)
+	}
+	_, g := post(t, ts.URL+"/api/games", map[string]string{})
+	id := g["id"].(string)
+	if code, out := post(t, ts.URL+"/api/games/"+id+"/act", map[string]string{"action": "fly"}); code != 400 || out["error"] == "" {
+		t.Fatalf("unknown action: %d %v", code, out)
+	}
+	if code, _ := post(t, ts.URL+"/api/games/"+id+"/act", map[string]string{"action": "talk", "char": "halme", "text": "hi"}); code != 400 {
+		t.Fatalf("an internal id is not a handle: %d", code)
+	}
+}
+
+func TestRateLimitPerAddress(t *testing.T) {
+	s := &server{content: game.LoadContent(), store: newMemStore(), ai: game.MockAI{}, staticDir: t.TempDir(),
+		dailyLimit: 100, perMinute: 3, perIP: map[string][]time.Time{}, locks: map[string]*gameLock{}}
+	ts := httptest.NewServer(s.routes())
+	defer ts.Close()
+	codes := []int{}
+	for i := 0; i < 5; i++ {
+		c, _ := post(t, ts.URL+"/api/games", map[string]string{})
+		codes = append(codes, c)
+	}
+	if codes[2] != 200 || codes[3] != 429 {
+		t.Fatalf("want 3 allowed then 429, got %v", codes)
+	}
+}
+
+func TestGameLocksAreReleased(t *testing.T) {
+	s := &server{locks: map[string]*gameLock{}}
+	for i := 0; i < 100; i++ {
+		s.lock(newID())()
+	}
+	if len(s.locks) != 0 {
+		t.Fatalf("%d locks left behind", len(s.locks))
+	}
+}

@@ -153,6 +153,7 @@ func (t *Tx) dailyTick() {
 			}
 		}
 	}
+	t.gossip()
 	// Attention fades if you lie low.
 	if t.S.Suspicion > 0 {
 		t.emit("SuspicionChanged", SuspicionChanged{Delta: -2})
@@ -326,9 +327,12 @@ func (t *Tx) Attend(planID string) error {
 		}
 	}
 	t.emit("PlanStatus", PlanStatus{ID: p.ID, Status: "done", Attendees: present})
+	if kind == "event" {
+		t.mingle(present, p.Title)
+	}
 	desc := p.Venue
 	if len(present) == 0 {
-		desc += " Nobody you know has come."
+		desc += " Nobody has turned up."
 	}
 	watched := false
 	if ce := t.C.CircuitEvent(p.ID); ce != nil {

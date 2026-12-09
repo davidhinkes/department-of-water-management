@@ -186,6 +186,12 @@
           "name": true,
           "believes": "Anneli, the waitress who knows your order."
         }
+      ],
+      "aliases": [
+        "Juhani",
+        "Laine",
+        "slide rule",
+        "Board of Waters"
       ]
     },
     {
@@ -282,6 +288,13 @@
           "name": true,
           "believes": "The Torni bartender."
         }
+      ],
+      "aliases": [
+        "Arkady",
+        "Volkov",
+        "gold watch",
+        "trade counselor",
+        "tractor salesman"
       ]
     },
     {
@@ -388,6 +401,12 @@
           "name": true,
           "believes": "A junior embassy clerk. You barely notice him."
         }
+      ],
+      "aliases": [
+        "Dmitri",
+        "Kuznetsov",
+        "second secretary",
+        "young Soviet diplomat"
       ]
     },
     {
@@ -481,6 +500,12 @@
           "name": true,
           "believes": "The Torni bartender. He knows about the card games."
         }
+      ],
+      "aliases": [
+        "Viktor",
+        "Sobolev",
+        "nervous young Russian",
+        "nervous Russian"
       ]
     },
     {
@@ -614,6 +639,12 @@
           "name": true,
           "believes": "Arkady Volkov, Soviet trade counselor. Everyone assumes KGB; nobody can prove it."
         }
+      ],
+      "aliases": [
+        "Liisa",
+        "Aaltonen",
+        "journalist",
+        "reporter"
       ]
     },
     {
@@ -706,6 +737,11 @@
           "name": true,
           "believes": "Anneli, the waitress. Kind to you."
         }
+      ],
+      "aliases": [
+        "Marjatta",
+        "Kivi",
+        "green coat"
       ]
     },
     {
@@ -775,6 +811,12 @@
           "name": true,
           "believes": "Juhani Laine of the Board of Waters. A decent man who worries about the bay at Loviisa."
         }
+      ],
+      "aliases": [
+        "Pekka",
+        "Rautio",
+        "bearded engineer",
+        "Loviisa engineer"
       ]
     },
     {
@@ -877,6 +919,12 @@
           "name": false,
           "believes": "The cheerful waitress at Ekberg."
         }
+      ],
+      "aliases": [
+        "Tapio",
+        "Halme",
+        "gray overcoat",
+        "grey overcoat"
       ]
     },
     {
@@ -960,6 +1008,12 @@
           "name": true,
           "believes": "Arkady Volkov, Soviet trade counselor. Jovial, never off duty."
         }
+      ],
+      "aliases": [
+        "Elsa",
+        "Nordström",
+        "Nordstrom",
+        "Swedish diplomat"
       ]
     },
     {
@@ -1041,6 +1095,12 @@
           "name": true,
           "believes": "A journalist who asks too many questions about Viipuri. Avoid her."
         }
+      ],
+      "aliases": [
+        "Kari",
+        "Lehto",
+        "photographer",
+        "Leica"
       ]
     },
     {
@@ -1125,6 +1185,11 @@
           "name": true,
           "believes": "Arkady Volkov from the Soviet trade office. Drinks whisky, tips in dollars, notices everything."
         }
+      ],
+      "aliases": [
+        "Raimo",
+        "Salo",
+        "bartender"
       ]
     },
     {
@@ -1210,6 +1275,12 @@
           "name": true,
           "believes": "Arkady, a generous guest. Trade counselor, he says."
         }
+      ],
+      "aliases": [
+        "Helena",
+        "Virta",
+        "hostess",
+        "society hostess"
       ]
     },
     {
@@ -1288,6 +1359,13 @@
           "name": true,
           "believes": "Helena Virta. Throws great parties."
         }
+      ],
+      "aliases": [
+        "Bill",
+        "Harmon",
+        "plaid jacket",
+        "loud American",
+        "Honeywell"
       ]
     },
     {
@@ -1366,6 +1444,11 @@
           "name": false,
           "believes": "A quiet regular in a gray overcoat who never tips."
         }
+      ],
+      "aliases": [
+        "Anneli",
+        "Koski",
+        "waitress"
       ]
     }
   ],

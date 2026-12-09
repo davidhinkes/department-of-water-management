@@ -35,7 +35,8 @@ A character can reveal only facts it holds and has been trusted enough to share
 server/game/content.json  the world: cast, places, HQ requirements, hidden opportunities,
                           other organizations' events (some KGB fronts), portrait looks
 server/game/              engine: state.go (events, Apply), engine.go (time, places, plans),
-                          talk.go (conversations, pitches, interrogation), ai.go (prompts),
+                          talk.go (conversations, pitches, interrogation, canon, introductions),
+                          relations.go (who knows whom, gossip, mentions), ai.go (prompts),
                           view.go (what the player sees), mock.go (offline replies)
 server/                   HTTP API, Claude client, Postgres and memory stores
 src/                      client: main.ts (screens), portrait.ts (SVG cartoon portraits),
