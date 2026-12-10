@@ -43,6 +43,12 @@ type CharState struct {
 	Learned      []string `json:"learned"`
 	LearnedAt    []int    `json:"learned_at"` // when each fact in Learned came out (day*4+slot)
 	NameAt       int      `json:"name_at"`    // when you learned their name, -1 if not (or known from a file)
+	// From operations: compromising material on them, their habits known from a tail, and
+	// whether they're dead (then they're gone from the game for good).
+	Leverage bool `json:"leverage,omitempty"`
+	Tailed   bool `json:"tailed,omitempty"`
+	Dead     bool `json:"dead,omitempty"`
+	DiedDay  int  `json:"died_day,omitempty"`
 }
 
 type Plan struct {
@@ -64,6 +70,13 @@ type Plan struct {
 	Talked     []string `json:"talked,omitempty"`  // after it happened: who you spoke to
 	Learned    []string `json:"learned,omitempty"` // and what you learned ("char:fact")
 	Attendees  []string `json:"attendees,omitempty"`
+	// Operations (kind "operation"): what kind, against whom, and Peg's two possible reports.
+	Op        string `json:"op,omitempty"` // dirt | leverage | tail | smear | wet | other
+	// Saved in the log; BuildView clears them (the target's id must never reach the client).
+	Target    string `json:"target,omitempty"`
+	IfSuccess string `json:"if_success,omitempty"`
+	IfFailure string `json:"if_failure,omitempty"`
+	Result    string `json:"result,omitempty"` // after it ran: what happened
 	// Place: for a meeting agreed face to face, the game place it's at (#10). The character
 	// is really there then, and walking in counts as attending.
 	Place string `json:"place,omitempty"`
@@ -212,6 +225,17 @@ type (
 	PlanExcused struct {
 		Plan string `json:"plan"`
 		Char string `json:"char"`
+	}
+	// OpResolved: an operation ran. The engine rolled the outcome; Result is Peg's report.
+	OpResolved struct {
+		Plan    string `json:"plan"`
+		Success bool   `json:"success"`
+		Result  string `json:"result"`
+	}
+	// Died: a character is dead, and gone from the game.
+	Died struct {
+		Char string `json:"char"`
+		Day  int    `json:"day"`
 	}
 	// GhostFlagged records a reply that placed people in the room who weren't there (L13).
 	// It changes nothing in the game; it's an alarm, read via /api/admin/recent.
@@ -481,6 +505,24 @@ func (s *State) Apply(e Event) error {
 		if pl := s.Plan(p.Plan); pl != nil {
 			pl.Excused = append(pl.Excused, p.Char)
 		}
+	case "OpResolved":
+		var p OpResolved
+		dec(&p)
+		if pl := s.Plan(p.Plan); pl != nil {
+			pl.Status, pl.Result = "done", p.Result
+		}
+	case "LeverageGained":
+		var p CharFlag
+		dec(&p)
+		s.Chars[p.Char].Leverage = true
+	case "Tailed":
+		var p CharFlag
+		dec(&p)
+		s.Chars[p.Char].Tailed = true
+	case "Died":
+		var p Died
+		dec(&p)
+		s.Chars[p.Char].Dead, s.Chars[p.Char].DiedDay = true, p.Day
 	case "GhostFlagged":
 		// A record only.
 	case "GameEnded":

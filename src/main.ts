@@ -11,13 +11,16 @@ type Plan = {
   id: string; kind: string; title: string; day: number; slot: number; venue: string; invitees?: string[];
   size: string; discreet: boolean; illicit: boolean; tags?: string[]; cost: number; status: string;
   host?: string; assessment?: string; when: string; now: boolean; attendee_names?: string[];
-  talked_names?: string[]; learned_texts?: string[];
+  talked_names?: string[]; learned_texts?: string[]; op?: string; target_name?: string; result?: string;
 };
 type Person = {
   id: string; label: string; look: Look; name?: string; descriptor: string; role?: string; file?: string[];
   learned?: string[]; details?: string[]; notes?: string[]; asset: boolean; met: boolean; lines: Line[]; mood?: string;
   encounters: { when: string; where?: string; lines: number; name?: boolean; learned?: string[]; asides?: string[] }[];
+  dead?: boolean; died?: string; leverage?: boolean; habits?: string[];
 };
+
+const OPS: Record<string, string> = { dirt: "Dirt", leverage: "Leverage", tail: "Tail", smear: "Smear", wet: "Wet work", other: "Operation" };
 type View = {
   name: string; day: number; slot: number; when: string; date: string; week: number; weeks: number;
   budget: number; staff: number; places: { id: string; name: string; open: boolean; hours: string; found?: boolean }[];
@@ -331,7 +334,7 @@ function town(v: View, m: HTMLElement) {
       h("button", { class: "ghost small", onclick: () => { localStorage.setItem("dwm.howto", "1"); render(); } }, "Got it")));
   }
   m.append(h("h2", { class: "section" }, v.slot === 3 ? "Where to, tonight?" : `Where to, this ${SLOTS[v.slot].toLowerCase()}?`));
-  const now = v.plans.filter((p) => p.now && (p.status === "confirmed" || p.status === "accepted"));
+  const now = v.plans.filter((p) => p.now && p.kind !== "operation" && (p.status === "confirmed" || p.status === "accepted"));
   const openNow = v.plans.filter((p) => p.now && p.status === "invited");
   const booked = now.find((p) => p.status === "confirmed");
   const goPlace = (id: string) => {
@@ -464,7 +467,7 @@ function conversation(v: View, m: HTMLElement) {
 
 function desk(v: View, m: HTMLElement) {
   m.classList.add("chat");
-  m.append(h("div", { class: "desk-head" }, h("div", { class: "peg" }, svg(portrait({ gender: "f", age: "middle", skin: "#f3d9c6", hair: "bob", hairColor: "#9a4a2a", coat: "turtleneck", coatColor: "#2d4a6b", mood: "wry", glasses: "rect" }, 56, "Peg")), h("div", {}, h("div", { class: "cname" }, "Peg Halloran"), h("div", { class: "cwhere" }, "Logistics. Books anything, asks no questions.")))));
+  m.append(h("div", { class: "desk-head" }, h("div", { class: "peg" }, svg(portrait({ gender: "f", age: "middle", skin: "#f3d9c6", hair: "bob", hairColor: "#9a4a2a", coat: "turtleneck", coatColor: "#2d4a6b", mood: "wry", glasses: "rect" }, 56, "Peg")), h("div", {}, h("div", { class: "cname" }, "Peg Halloran"), h("div", { class: "cwhere" }, "Fixer. Books anything, asks no questions.")))));
   const box = h("div", { class: "transcript" });
   for (const l of v.assistant) box.append(h("div", { class: "line " + (l.speaker === "you" ? "mine" : "theirs") }, h("div", { class: "who" }, l.speaker === "you" ? "You" : "Peg"), h("div", { class: "text" }, l.text)));
   for (const p of v.plans.filter((p) => p.status === "proposed")) box.append(planCard(p));
@@ -477,14 +480,15 @@ function desk(v: View, m: HTMLElement) {
 function planCard(p: Plan) {
   const tags = [p.discreet && "discreet", p.illicit && "off the books", p.size].filter(Boolean) as string[];
   return h("div", { class: "plan " + p.status },
-    h("div", { class: "kicker" }, p.kind === "meeting" ? "Meeting" : p.kind === "invitation" ? `${p.status === "accepted" ? "You're going" : "Invitation"} · ${p.host}` : "Event"),
+    h("div", { class: "kicker" }, p.kind === "operation" ? `${OPS[p.op || "other"]}${p.target_name ? " · " + p.target_name : ""}` : p.kind === "meeting" ? "Meeting" : p.kind === "invitation" ? `${p.status === "accepted" ? "You're going" : "Invitation"} · ${p.host}` : "Event"),
     h("div", { class: "card-title" }, p.title),
     h("div", { class: "card-when" }, p.when),
     h("div", { class: "card-body" }, p.venue),
     p.assessment ? h("div", { class: "assess" + (/front|KGB/.test(p.assessment) ? " warn" : "") }, p.assessment) : null,
     p.kind !== "invitation" ? h("div", { class: "chips" }, ...tags.map((t) => h("span", { class: "chip" }, t)), h("span", { class: "chip cost" }, "$" + p.cost)) : null,
+    p.result ? h("div", { class: "op-result" }, p.result) : null,
     p.attendee_names?.length ? h("div", { class: "card-body small" }, "Came: " + p.attendee_names.join(", "))
-      : p.status === "done" && p.kind !== "invitation" ? h("div", { class: "card-body small" }, "Nobody came.") : null,
+      : p.status === "done" && p.kind !== "invitation" && p.kind !== "operation" ? h("div", { class: "card-body small" }, "Nobody came.") : null,
     p.talked_names?.length ? h("div", { class: "card-body small" }, "You talked to: " + p.talked_names.join(", ")) : null,
     ...(p.learned_texts || []).map((t) => h("div", { class: "learned-line" }, t)),
     p.status === "proposed" ? h("div", { class: "row" }, h("button", { class: "primary", onclick: () => act({ action: "confirm", plan: p.id }) }, "Confirm"), h("button", { class: "ghost", onclick: () => act({ action: "cancel", plan: p.id }) }, "Scrap it")) : null,
@@ -544,7 +548,8 @@ function files(v: View, m: HTMLElement) {
   m.append(h("h2", { class: "section" }, "Files"));
   const item = (x: Person) => h("button", { class: "fileitem", onclick: () => { openFile = x.id; render(); } },
     svg(portrait(x.look, 52, x.label)),
-    h("div", {}, h("div", { class: "fname" }, x.label), h("div", { class: "frole" }, x.role || (x.name ? x.descriptor : "Identity unknown")), x.mood ? h("span", { class: "tag mood " + x.mood.replace(/ /g, "-") }, x.mood) : null));
+    h("div", {}, h("div", { class: "fname" }, x.label), h("div", { class: "frole" }, x.role || (x.name ? x.descriptor : "Identity unknown")),
+      x.dead ? h("span", { class: "tag dead" }, "Deceased") : x.mood ? h("span", { class: "tag mood " + x.mood.replace(/ /g, "-") }, x.mood) : null));
   const met = v.people.filter((x) => x.met), hqOnly = v.people.filter((x) => !x.met);
   if (met.length) m.append(h("h3", { class: "dayhead" }, "People you've met"), h("div", { class: "filelist" }, ...met.map(item)));
   else m.append(h("p", { class: "hint" }, "You haven't met anyone yet. Your files fill in as you do."));
@@ -557,8 +562,11 @@ function fileView(p: Person, m: HTMLElement) {
     h("button", { class: "back-link", onclick: () => { openFile = ""; render(); } }, "← All files"),
     h("div", { class: "dossier" },
       h("div", { class: "confidential" }, "Confidential"),
-      h("div", { class: "dossier-head" }, svg(portrait(p.look, 96, p.label)), h("div", {}, h("div", { class: "fname big" }, p.name || "Name unknown"), h("div", { class: "frole" }, p.role || p.descriptor), p.mood ? h("span", { class: "tag mood " + p.mood.replace(/ /g, "-") }, p.mood) : null)),
+      h("div", { class: "dossier-head" }, svg(portrait(p.look, 96, p.label)), h("div", {}, h("div", { class: "fname big" }, p.name || "Name unknown"), h("div", { class: "frole" }, p.role || p.descriptor), p.mood && !p.dead ? h("span", { class: "tag mood " + p.mood.replace(/ /g, "-") }, p.mood) : null)),
+      p.dead ? h("div", { class: "stamp deceased" }, `Deceased · ${p.died}`) : null,
+      p.leverage && !p.dead ? h("p", { class: "typed leverage" }, "We hold compromising material on this person. Pressure will work.") : null,
       p.file?.length ? h("div", { class: "fsec" }, h("h4", {}, "HQ file"), ...p.file.map((f) => h("p", { class: "typed" }, f))) : null,
+      p.habits?.length ? h("div", { class: "fsec" }, h("h4", {}, "Habits (from the tail)"), ...p.habits.map((f) => h("p", { class: "typed" }, f))) : null,
       p.learned?.length ? h("div", { class: "fsec" }, h("h4", {}, "What you've learned"), ...p.learned.map((f) => h("p", { class: "typed" }, f))) : null,
       p.details?.length ? h("div", { class: "fsec" }, h("h4", {}, "Personal details"), ...p.details.map((f) => h("p", { class: "typed" }, f))) : null,
       h("div", { class: "fsec" }, h("h4", {}, "Your notes"), ...(p.notes || []).map((n) => h("p", { class: "note" }, n)), noteBox, h("button", { class: "ghost small", onclick: () => noteBox.value.trim() && act({ action: "note", char: p.id, text: noteBox.value }) }, "Add note")),

@@ -96,7 +96,7 @@ func (t *Tx) Start(seed int64, name string) {
 	for _, e := range t.C.Circuit {
 		t.emit("PlanProposed", PlanProposed{Plan: Plan{ID: e.ID, Kind: "invitation", Title: e.Title, Day: e.Day, Slot: e.Slot, Venue: e.Venue, Tags: e.Tags, Host: e.Host, Assessment: e.Assessment, Status: "invited", Size: "large"}})
 	}
-	t.emit("AssistantSaid", AssistantSaid{Speaker: "peg", Text: "Morning. I'm Peg. The ceiling's leaking again, by the way. Very on brand for the Department of Water Management.\n\nHow this works: each day has a morning, afternoon, evening and night. Going somewhere takes that part of the day; talking while you're there is free. Tell me what to set up, a party, a lunch, anything, and I'll book it. Invitations from other people land on the calendar, and HQ's requirements are under HQ.\n\nSo. What do you want set up?"})
+	t.emit("AssistantSaid", AssistantSaid{Speaker: "peg", Text: "Morning. I'm Peg. The ceiling's leaking again, by the way. Very on brand for the Department of Water Management.\n\nHow this works: each day has a morning, afternoon, evening and night. Going somewhere takes that part of the day; talking while you're there is free. Tell me what to set up, a party, a lunch, anything, and I'll book it. Anyone you want followed, searched, leaned on or gone, my people handle that too. We're all spies here; nobody's keeping score on morals. Invitations from other people land on the calendar, and HQ's requirements are under HQ.\n\nSo. What do you want set up?"})
 }
 
 // ---------- time ----------
@@ -111,6 +111,10 @@ func (t *Tx) advance() {
 	// are missed, invitations declined, and proposals never confirmed lapse.
 	for _, p := range t.S.Plans {
 		if !before(p.Day, p.Slot, day, slot) {
+			continue
+		}
+		if p.Kind == "operation" && p.Status == "confirmed" {
+			t.runOp(p)
 			continue
 		}
 		switch p.Status {
@@ -196,6 +200,9 @@ func (t *Tx) whereabouts(id string, day, slot int) string {
 	k := whereKey(id, day, slot)
 	if p, ok := t.S.Where[k]; ok {
 		return p
+	}
+	if cs := t.S.Chars[id]; cs != nil && cs.Dead {
+		return "" // gone for good
 	}
 	ch := t.C.Char(id)
 	// A meeting agreed face to face comes first (#10): they're there unless held up, and
@@ -323,7 +330,7 @@ func (t *Tx) Attend(planID string) error {
 		kind = "meeting"
 		for _, id := range p.Invitees {
 			c := t.S.Chars[id]
-			if c == nil {
+			if c == nil || c.Dead {
 				continue
 			}
 			odds := 0.45 + 0.12*float64(c.Trust)
@@ -353,6 +360,9 @@ func (t *Tx) Attend(planID string) error {
 				continue
 			}
 			odds := t.attendOdds(ch, p)
+			if t.S.Chars[ch.ID].Dead {
+				odds = 0
+			}
 			if odds > 0 && t.roll("attend "+ch.ID, odds) {
 				t.emit("WhereaboutsRolled", WhereaboutsRolled{Char: ch.ID, Day: p.Day, Slot: p.Slot, Place: "plan:" + p.ID})
 				present = append(present, ch.ID)
@@ -363,7 +373,7 @@ func (t *Tx) Attend(planID string) error {
 	// An invitee who doesn't come to a meeting sends word, unless they already told you (#3).
 	if kind == "meeting" {
 		for _, id := range p.Invitees {
-			if hasStr(present, id) || t.C.Char(id) == nil {
+			if hasStr(present, id) || t.C.Char(id) == nil || t.S.Chars[id].Dead {
 				continue
 			}
 			if coming, ok := p.Answers[id]; ok && !coming {
@@ -523,6 +533,9 @@ var sizeCost = map[string]int{"small": 150, "medium": 500, "large": 1400}
 // checkPlan turns the assistant's proposal into a plan the rules allow, or says why not.
 func (t *Tx) checkPlan(r *planReply) (Plan, string) {
 	p := Plan{Kind: r.Kind, Title: strings.TrimSpace(r.Title), Day: r.Day, Slot: r.Slot, Venue: strings.TrimSpace(r.Venue), Size: r.Size, Discreet: r.Discreet, Illicit: r.Illicit, Status: "proposed"}
+	if p.Kind == "operation" {
+		return t.checkOp(r, p)
+	}
 	if p.Kind != "meeting" {
 		p.Kind = "event"
 	}
@@ -548,6 +561,9 @@ func (t *Tx) checkPlan(r *planReply) (Plan, string) {
 		c := t.S.Chars[id]
 		if c == nil {
 			continue
+		}
+		if c.Dead {
+			return p, fmt.Sprintf("%s is dead.", DisplayName(t.C, t.S, id))
 		}
 		if !c.Met && !c.KnownName {
 			return p, "Peg can only invite people you've met or have a file on."
@@ -612,6 +628,11 @@ func (t *Tx) Confirm(id string) error {
 	}
 	t.emit("PlanStatus", PlanStatus{ID: id, Status: "confirmed"})
 	t.emit("BudgetChanged", BudgetChanged{Delta: -p.Cost, Reason: p.Title})
+	if p.Kind == "operation" {
+		// The risk comes when it runs, not when it's paid for.
+		t.emit("AssistantSaid", AssistantSaid{Speaker: "peg", Text: fmt.Sprintf("Done. My people are on it: %s, %s. $%d, in cash, from a drawer that doesn't exist.", p.Title, t.When(p.Day, p.Slot), p.Cost)})
+		return nil
+	}
 	switch {
 	case p.Illicit:
 		t.emit("SuspicionChanged", SuspicionChanged{Delta: 12, Report: fmt.Sprintf("The American water attaché is organizing something off the books: %s.", p.Title)})

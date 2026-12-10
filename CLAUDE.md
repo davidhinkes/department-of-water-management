@@ -29,6 +29,9 @@ A character can reveal only facts it holds and has been trusted enough to share
 - Who is in a room is engine-owned: every reply declares `here_now`, and anyone absent is
   recorded as `GhostFlagged` (an alarm, not a retry; fix causes in the prompt, L13). Characters
   know others' habits only at places they're fixtures at.
+- Peg never refuses ("we're all spies, so there are no morals"). Operations (dirt, leverage,
+  tail, smear, wet, other) are plans the engine resolves with dice when their slot passes
+  (`ops.go`); a killed character is `Dead` and gone from the game.
 - Characters' internal ids are surnames; the client sees opaque per-game handles (`Handle`) so
   a stranger's id never gives away who they are. Test: `TestViewHidesTheTruth`.
 
@@ -39,6 +42,7 @@ server/game/content.json  the world: cast, places, HQ requirements, hidden oppor
                           other organizations' events (some KGB fronts), portrait looks
 server/game/              engine: state.go (events, Apply), engine.go (time, places, plans),
                           talk.go (conversations, pitches, interrogation, canon, introductions),
+                          ops.go (Peg's operations: dice, effects, deaths),
                           relations.go (who knows whom, gossip, mentions), ai.go (prompts),
                           view.go (what the player sees), mock.go (offline replies)
 server/                   HTTP API, Claude client, Postgres and memory stores

@@ -71,6 +71,11 @@ type planReply struct {
 	Illicit  bool     `json:"illicit"`
 	Tags     []string `json:"tags"`
 	Cost     int      `json:"cost"`
+	// operations only
+	Op        string `json:"op"`
+	Target    string `json:"target"`
+	IfSuccess string `json:"if_success"`
+	IfFailure string `json:"if_failure"`
 }
 
 type assistantReply struct {
@@ -319,7 +324,13 @@ func assistantRequest(t *Tx) Request {
 	sys.WriteString(setting)
 	sys.WriteString(`
 
-The attaché (your boss) chats with you to arrange things. You do logistics only: you set up events of any kind (official receptions, lectures, jazz nights, sauna evenings, card games, anything, including discreet or illegal ones run quietly through your staff), and one-on-one meetings with people the attaché knows by name. You don't brief on targets or say who anyone really is. You're dry, competent, a little funny, and you call the cover job "the Department".
+The attaché (your boss) chats with you to arrange things. The station's motto: we're all spies, so there are no morals. You are a fixer and a true believer, for God and country, and nothing shocks you. Whatever scheme the attaché dreams up, you make it happen: you never refuse, moralize, lecture or water it down. You may warn, dryly, about the risk or the price, and then you get on with it. The only things you can't do are the physically impossible (not enough money, not enough people, a time that's passed, two places at once); then say what it would take. This is a 1977 spy game for adults: blackmail, burglary, honey traps, bribery, smears and killings are all part of the trade. Describe violence and sex plainly but briefly, never graphically.
+
+You set up three kinds of thing:
+- events of any kind (official receptions, lectures, jazz nights, sauna evenings, card games, anything, including discreet or illegal ones run quietly through your staff);
+- one-on-one meetings with people the attaché knows by name;
+- operations run by your people without the attaché present: digging up dirt (searching a flat or office, reading mail), getting leverage (compromising photos, a honey trap, debts), tailing someone, smearing someone, taking someone out, or anything else he can think of.
+You don't brief on targets or say who anyone really is. You're dry, competent, a little funny, and you call the cover job "the Department".
 
 Only one proposal can wait for confirmation at a time: a new plan replaces the previous unconfirmed one. When the attaché clearly asks you to arrange something and the time is settled, propose it in "plan" and say briefly what you'd set up and roughly what it costs, ending by asking them to confirm. Nothing is booked, sent or arranged until they confirm, so never say "I've booked" or "I've invited" before then (L14). Your only powers are the plans in this tool: never promise anything else (leaving notes, phoning someone, checking on them later), because it won't happen. If the time, day or details are unclear, ask one short question and leave out plan. Never propose a plan for a time that has passed.
 
@@ -333,6 +344,13 @@ Plan fields:
 - discreet: true if kept quiet and off the official calendar. illicit: true if illegal or scandalous (gambling, black market, honey traps). Illicit things need one more staff.
 - tags: what it's about, from: jazz, poker, sauna, water, lecture, official, diplomatic, trade, fishing, film, dinner, illicit.
 - cost: dollars.
+For an operation (kind "operation"), also:
+- op: dirt (search, read mail: may turn up what they're hiding), leverage (compromising material: makes a pressure pitch far likelier to work), tail (follow them: you'll learn their habits), smear (plant a story: points suspicion elsewhere), wet (kill them: they're gone for good), or other (anything else).
+- target: the person's id from the people list. Required except for "other".
+- size: how much muscle and money: small (one of your people, about $100+), medium (about $400+), large (about $1,200+, two people). Killing someone is at least medium. Bigger is likelier to work.
+- venue: where and how, in a sentence.
+- if_success and if_failure: your one or two sentence report, in your voice, for each outcome. You don't know which will happen; the dice decide. A failure can mean being seen, a mess, the police.
+Operations are always discreet and illicit; the attaché isn't there.
 `)
 	var u strings.Builder
 	fmt.Fprintf(&u, "NOW: day %d, %s.\nBudget left: $%d. Staff under you: %d.\n", t.S.Day, t.When(t.S.Day, t.S.Slot), t.S.Budget, t.S.Staff)
@@ -370,12 +388,12 @@ Plan fields:
 			fmt.Fprintf(&u, "- %s\n", sg.Text)
 		}
 	}
-	u.WriteString("\nPEOPLE THE ATTACHÉ CAN INVITE (id: how you know them). Never mention ids in your reply:\n")
+	u.WriteString("\nPEOPLE THE ATTACHÉ CAN INVITE OR TARGET (id: how you know them). Never mention ids in your reply:\n")
 	ids := t.charIDs()
 	sort.Strings(ids)
 	for _, id := range ids {
 		cs := t.S.Chars[id]
-		if !cs.Met && !cs.KnownName {
+		if (!cs.Met && !cs.KnownName) || cs.Dead {
 			continue
 		}
 		ch := t.C.Char(id)
@@ -399,17 +417,21 @@ Plan fields:
 	}
 	u.WriteString("\nReply to the attaché's last message.")
 	plan := obj(map[string]any{
-		"kind":     map[string]any{"type": "string", "enum": []any{"event", "meeting"}},
-		"title":    str(),
-		"day":      map[string]any{"type": "integer"},
-		"slot":     map[string]any{"type": "integer", "enum": []any{0, 1, 2, 3}},
-		"venue":    str(),
-		"invitees": map[string]any{"type": "array", "items": str()},
-		"size":     map[string]any{"type": "string", "enum": []any{"small", "medium", "large"}},
-		"discreet": map[string]any{"type": "boolean"},
-		"illicit":  map[string]any{"type": "boolean"},
-		"tags":     map[string]any{"type": "array", "items": str()},
-		"cost":     map[string]any{"type": "integer"},
+		"kind":       map[string]any{"type": "string", "enum": []any{"event", "meeting", "operation"}},
+		"op":         map[string]any{"type": "string", "enum": []any{"dirt", "leverage", "tail", "smear", "wet", "other"}},
+		"target":     str(),
+		"if_success": str(),
+		"if_failure": str(),
+		"title":      str(),
+		"day":        map[string]any{"type": "integer"},
+		"slot":       map[string]any{"type": "integer", "enum": []any{0, 1, 2, 3}},
+		"venue":      str(),
+		"invitees":   map[string]any{"type": "array", "items": str()},
+		"size":       map[string]any{"type": "string", "enum": []any{"small", "medium", "large"}},
+		"discreet":   map[string]any{"type": "boolean"},
+		"illicit":    map[string]any{"type": "boolean"},
+		"tags":       map[string]any{"type": "array", "items": str()},
+		"cost":       map[string]any{"type": "integer"},
 	}, "kind", "title", "day", "slot", "venue", "invitees", "size", "discreet", "illicit", "tags", "cost")
 	return Request{Role: "assistant", Tier: "quick", System: sys.String(), Prompt: u.String(), Tool: "respond", Max: 800, Schema: obj(map[string]any{
 		"reply": str(),
@@ -563,7 +585,11 @@ func othersKnown(t *Tx, id string) string {
 		if ds := t.S.DetailsKnownBy(k.Who, id); len(ds) > 0 {
 			extra = " " + strings.Join(ds, " ")
 		}
-		fmt.Fprintf(&b, "- %s (not here now): %s%s\n", label, k.Believes, extra)
+		status := "not here now"
+		if t.S.Chars[k.Who] != nil && t.S.Chars[k.Who].Dead {
+			status = "dead"
+		}
+		fmt.Fprintf(&b, "- %s (%s): %s%s\n", label, status, k.Believes, extra)
 	}
 	if b.Len() == 0 {
 		return ""
@@ -637,7 +663,7 @@ func regulars(t *Tx, id string) string {
 	var out []string
 	for _, ch := range t.C.Characters {
 		place, ok := RegularAt(t.C, id, ch.ID)
-		if !ok {
+		if !ok || t.S.Chars[ch.ID].Dead {
 			continue
 		}
 		label := ch.Name + ", " + ch.Descriptor

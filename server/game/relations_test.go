@@ -154,7 +154,7 @@ func TestRandomPlayKeepsInvariants(t *testing.T) {
 					f = func(tx *Tx) error { return tx.GoTo([]string{"office", "torni", "ekberg"}[r.Intn(3)]) }
 				case 1:
 					f = func(tx *Tx) error {
-						return tx.AskAssistant(ctx, []string{"jazz party", "poker night", "lunch with Liisa"}[r.Intn(3)])
+						return tx.AskAssistant(ctx, []string{"jazz party", "poker night", "lunch with Liisa", "take out liisa", "tail liisa", "dig up dirt on liisa", "smear liisa", "get leverage on liisa"}[r.Intn(8)])
 					}
 				case 2:
 					if p := proposed(s); p != nil {

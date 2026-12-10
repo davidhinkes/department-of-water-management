@@ -126,7 +126,7 @@ func (t *Tx) gossip() {
 		about := ch.ID
 		for i, d := range t.S.Canon[about] {
 			for _, knower := range append([]string{}, d.KnownBy...) {
-				if knower == Attache || t.C.Char(knower) == nil {
+				if knower == Attache || t.C.Char(knower) == nil || t.S.Chars[knower].Dead {
 					continue
 				}
 				for _, tie := range t.C.Char(knower).Ties {

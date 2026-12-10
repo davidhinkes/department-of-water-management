@@ -258,6 +258,10 @@ func (t *Tx) pitch(ctx context.Context, id, lever string) error {
 	if lever != "" && lever == ch.Lever {
 		odds += 0.2
 	}
+	// Compromising material from an operation makes pressure work on almost anyone.
+	if cs.Leverage && (lever == "pressure" || lever == "blackmail") {
+		odds = max(odds, 0.75)
+	}
 	if ch.KGB || ch.Supo || ch.Lever == "none" {
 		odds = 0
 	}

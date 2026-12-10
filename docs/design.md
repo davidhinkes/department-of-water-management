@@ -213,3 +213,26 @@ and the budget never goes negative.
 - **Peg's leaking ceiling is hers**: it's no longer in the setting every character reads.
 - **Asides** start at exposure 2; a mildly pointed question gets none.
 - **Calendar badge** counts invitations awaiting an answer, never unconfirmed proposals.
+
+## Operations: "we're all spies, so there are no morals" (Dec 2026)
+
+Peg is a fixer and a true believer. She never refuses, moralizes or waters down a scheme; she
+may warn dryly about risk and price. Her only limits are the physically impossible (money,
+people, time). Beside events and meetings she now proposes **operations**, run by her people
+while the attaché is elsewhere. The engine owns every outcome; Peg writes two reports in
+advance (if it works, if it doesn't) and the dice pick one when the slot passes.
+
+| Op | Base odds | On success | 
+| --- | --- | --- |
+| tail | 80% | the target's habits go in their file |
+| dirt | 60% | an unlearned fact from their file (scores like intel), else what they really are (KGB, Supo), else a cover story exposed |
+| smear | 60% | suspicion -12; the rumor spreads to the target's ties |
+| leverage | 55% | a pressure pitch succeeds at least 75% (not on KGB or Supo professionals) |
+| wet | 45% | the target dies: gone from every room, event, list and plan for good; the town hears; suspicion +15 (+30 for a KGB man) |
+| other | 65% | the success report becomes an established fact about the target |
+
+Medium adds 7% and large 15%; professionals (KGB, Supo) take 20% off. Success still draws a
+little heat (2 to 6); failure draws a lot (8 to 18, 30 for a botched killing), costs the
+target's trust, and the target knows someone came after them. Killing needs at least a
+medium operation. Costs from $100 (small), $400 (medium), $1,200 (large); small and medium
+take one of your people, large takes two.

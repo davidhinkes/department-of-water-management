@@ -15,6 +15,7 @@ type MockAI struct{}
 var (
 	factIDRe   = regexp.MustCompile(`- (F_[a-z_]+): `)
 	nowDayRe   = regexp.MustCompile(`NOW: day (\d+)`)
+	opRe       = regexp.MustCompile(`(tail|dig up dirt on|get leverage on|smear|take out) (.+)`)
 	proposedRe = regexp.MustCompile(`(?m)^(\d+)\. (.+)$`)
 )
 
@@ -72,6 +73,11 @@ func (MockAI) Call(_ context.Context, r Request) (json.RawMessage, error) {
 		case strings.Contains(said, "party") || strings.Contains(said, "jazz"):
 			rep.Reply = "(offline) A jazz evening. Confirm and I'll book it."
 			rep.Plan = &planReply{Kind: "event", Title: "Jazz evening", Day: day + 1, Slot: 2, Venue: "The embassy's reception room, a trio from Stockholm.", Size: "medium", Tags: []string{"jazz", "diplomatic"}, Cost: 600}
+		case opRe.MatchString(said):
+			m := opRe.FindStringSubmatch(said)
+			op := map[string]string{"tail": "tail", "dig up dirt on": "dirt", "get leverage on": "leverage", "smear": "smear", "take out": "wet"}[m[1]]
+			rep.Reply = "(offline) Consider it handled. Confirm and my people start."
+			rep.Plan = &planReply{Kind: "operation", Op: op, Target: handleFor(r.Prompt, strings.TrimSpace(m[2])), Title: "Operation " + strings.ToUpper(op[:1]) + op[1:], Day: day + 1, Slot: 3, Venue: "(offline) Quietly, at night.", Size: "medium", Cost: 600, IfSuccess: "(offline) Clean job.", IfFailure: "(offline) A neighbour saw a car."}
 		case strings.Contains(said, "lunch with "):
 			who := strings.TrimSpace(strings.SplitN(said, "lunch with ", 2)[1])
 			rep.Reply = "(offline) Lunch it is. Confirm and I'll book it."

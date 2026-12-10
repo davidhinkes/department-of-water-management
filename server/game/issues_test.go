@@ -375,3 +375,144 @@ func TestPlacesHaveFixedAddresses(t *testing.T) {
 		t.Fatal("every character should get Ekberg's address")
 	}
 }
+
+// ---------- operations: "we're all spies, so there are no morals" ----------
+
+// bookOp asks Peg (offline) for an operation, confirms it, and lets it run.
+func bookOp(t *testing.T, seed int64, ask string) (*harness, *Plan) {
+	h := &harness{t: t, c: LoadContent(), ai: MockAI{}}
+	tx, _ := NewTx(h.c, nil, h.ai)
+	tx.Start(seed, "Test")
+	h.log = tx.Out
+	// Peg can only target people the attaché knows: meet them first.
+	scene(h, "place", "torni", "Hotel Torni bar", "volkov", "harmon", "laine")
+	for _, id := range []string{"volkov", "harmon", "laine"} {
+		h.log = append(h.log, mkEvent(h, "NameLearned", CharFlag{Char: id}))
+	}
+	h.must(func(tx *Tx) error { return tx.Leave(context.Background()) })
+	h.must(func(tx *Tx) error { return tx.AskAssistant(context.Background(), ask) })
+	pp := proposed(h.state())
+	if pp == nil || pp.Kind != "operation" {
+		t.Fatalf("Peg should propose an operation for %q, got %+v", ask, pp)
+	}
+	p := *pp
+	h.must(func(tx *Tx) error { return tx.Confirm(p.ID) })
+	for {
+		s := h.state()
+		if q := s.Plan(p.ID); q.Status == "done" {
+			return h, q
+		}
+		h.must(func(tx *Tx) error { return tx.Wait() })
+		if h.state().Scene != nil {
+			h.must(func(tx *Tx) error { return tx.Leave(context.Background()) })
+		}
+	}
+}
+
+func TestPegNeverRefuses(t *testing.T) {
+	h := newHarness(t)
+	tx, _ := NewTx(h.c, h.log, MockAI{})
+	sys := assistantRequest(tx).System
+	for _, want := range []string{"there are no morals", "you never refuse", "operations"} {
+		if !strings.Contains(strings.ToLower(sys), want) {
+			t.Errorf("Peg's prompt should say %q", want)
+		}
+	}
+	if strings.Contains(sys, "logistics only") {
+		t.Error("Peg is a fixer now, not logistics only")
+	}
+}
+
+func TestTakingSomeoneOutIsForGood(t *testing.T) {
+	for seed := int64(1); seed <= 30; seed++ {
+		h, p := bookOp(t, seed, "take out harmon")
+		s := h.state()
+		if !strings.Contains(p.Result, "Clean job") {
+			if s.Chars["harmon"].Dead {
+				t.Fatal("a failed hit leaves him alive")
+			}
+			continue
+		}
+		if !s.Chars["harmon"].Dead {
+			t.Fatal("a successful hit kills him")
+		}
+		// He's gone: nowhere to be found, ever again, and the town knows.
+		for d := s.Day; d < s.Day+14; d++ {
+			for sl := 0; sl < 4; sl++ {
+				tx, _ := NewTx(h.c, h.log, MockAI{})
+				if tx.whereabouts("harmon", d, sl) != "" {
+					t.Fatal("the dead don't turn up anywhere")
+				}
+			}
+		}
+		if !strings.Contains(strings.Join(s.DetailsKnownBy("harmon", "salo"), " "), "died suddenly") {
+			t.Fatal("the bartender should hear Bill died")
+		}
+		tx, _ := NewTx(h.c, h.log, MockAI{})
+		if r, _ := tx.checkPlan(&planReply{Kind: "meeting", Title: "Lunch", Day: s.Day + 1, Slot: 1, Invitees: []string{Handle(s, "harmon")}, Size: "small"}); r.ID != "" {
+			t.Fatal("you can't have lunch with a dead man")
+		}
+		v := BuildView(h.c, s, nil)
+		for _, pv := range v.People {
+			if pv.ID == Handle(s, "harmon") && !pv.Dead {
+				t.Fatal("his file should say he's dead")
+			}
+		}
+		if s.Suspicion < 15 {
+			t.Fatalf("a killing draws heat: suspicion %d", s.Suspicion)
+		}
+		return
+	}
+	t.Fatal("no seed succeeded")
+}
+
+func TestLeverageMakesPressureWork(t *testing.T) {
+	for seed := int64(1); seed <= 30; seed++ {
+		h, _ := bookOp(t, seed, "get leverage on laine")
+		if h.state().Chars["laine"].Leverage {
+			v := BuildView(h.c, h.state(), nil)
+			for _, pv := range v.People {
+				if pv.ID == Handle(h.state(), "laine") && !pv.Leverage {
+					t.Fatal("the file should show the leverage")
+				}
+			}
+			return
+		}
+	}
+	t.Fatal("no seed succeeded")
+}
+
+func TestTailRevealsHabitsAndDirtRevealsSecrets(t *testing.T) {
+	gotTail, gotDirt := false, false
+	for seed := int64(1); seed <= 30 && !(gotTail && gotDirt); seed++ {
+		if h, _ := bookOp(t, seed, "tail volkov"); h.state().Chars["volkov"].Tailed {
+			for _, pv := range BuildView(h.c, h.state(), nil).People {
+				if pv.ID == Handle(h.state(), "volkov") && len(pv.Habits) > 0 {
+					gotTail = true
+				}
+			}
+		}
+		if h, _ := bookOp(t, seed, "dig up dirt on laine"); len(h.state().Chars["laine"].Learned) > 0 {
+			gotDirt = true
+		}
+		if h, _ := bookOp(t, seed, "dig up dirt on volkov"); strings.Contains(strings.Join(h.state().DetailsKnownBy("volkov", Attache), " "), "KGB") && !gotDirt {
+			t.Log("dirt on Volkov turned up the KGB")
+		}
+	}
+	if !gotTail || !gotDirt {
+		t.Fatalf("tail habits %v, dirt %v", gotTail, gotDirt)
+	}
+}
+
+func TestFailedOperationsBackfire(t *testing.T) {
+	for seed := int64(1); seed <= 30; seed++ {
+		h, p := bookOp(t, seed, "smear volkov")
+		if strings.Contains(p.Result, "A neighbour saw") {
+			if h.state().Suspicion < 13 {
+				t.Fatalf("a failed operation should draw real heat, got %d", h.state().Suspicion)
+			}
+			return
+		}
+	}
+	t.Fatal("no seed failed")
+}

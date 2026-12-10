@@ -67,6 +67,7 @@ type PlanView struct {
 	AttendeeNames []string `json:"attendee_names,omitempty"`
 	TalkedNames   []string `json:"talked_names,omitempty"`
 	LearnedTexts  []string `json:"learned_texts,omitempty"`
+	TargetName    string   `json:"target_name,omitempty"` // operations: who it's against
 }
 
 type PersonView struct {
@@ -85,6 +86,11 @@ type PersonView struct {
 	Met        bool           `json:"met"`
 	Lines      []Line         `json:"lines"`
 	Encounters []Encounter    `json:"encounters"` // the file's log: when and where you talked, what came of it
+	// From operations.
+	Dead     bool     `json:"dead,omitempty"`
+	Died     string   `json:"died,omitempty"`
+	Leverage bool     `json:"leverage,omitempty"`
+	Habits   []string `json:"habits,omitempty"` // known from a tail
 }
 
 type Encounter struct {
@@ -175,8 +181,12 @@ func BuildView(c *Content, s *State, notices []string) View {
 		pv := PlanView{Plan: *p, When: When(c, p.Day, p.Slot), Now: p.Day == s.Day && p.Slot == s.Slot}
 		// Internal ids never reach the client (L1, L11): names are mapped below.
 		pv.Invitees, pv.Attendees, pv.Talked, pv.Learned = nil, nil, nil, nil
+		pv.Target, pv.IfSuccess, pv.IfFailure = "", "", ""
 		for _, a := range p.Invitees {
 			pv.Invitees = append(pv.Invitees, Handle(s, a))
+		}
+		if p.Target != "" {
+			pv.TargetName = DisplayName(c, s, p.Target)
 		}
 		for _, a := range p.Attendees {
 			pv.AttendeeNames = append(pv.AttendeeNames, DisplayName(c, s, a))
@@ -197,6 +207,19 @@ func BuildView(c *Content, s *State, notices []string) View {
 			continue
 		}
 		pv := PersonView{ID: Handle(s, ch.ID), Look: ch.Look, Label: DisplayName(c, s, ch.ID), Descriptor: ch.Descriptor, Asset: cs.Recruited, Met: cs.Met, Notes: cs.Notes, Lines: cs.Lines}
+		if cs.Dead {
+			pv.Dead, pv.Died = true, DateLabel(c, cs.DiedDay)
+		}
+		pv.Leverage = cs.Leverage
+		if cs.Tailed {
+			for _, e := range ch.Routine {
+				where := e.Place
+				if p := c.Place(e.Place); p != nil {
+					where = p.Name
+				}
+				pv.Habits = append(pv.Habits, fmt.Sprintf("%s, %s %s (%s)", where, dayWords(e.Days), slotWords(e.Slots), oftenWord(e.P)))
+			}
+		}
 		if cs.KnownName {
 			pv.Name = ch.Name
 		}
