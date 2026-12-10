@@ -24,6 +24,7 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L15 | A lunch agreed face to face failed silently, half the time | tests `TestAgreeingInPersonIsACommitment`, `TestNoShowsSendWord` |
 | L16 | Characters didn't know their own lives or calendars: meetings agreed face to face were never kept, they sent the player where they never go, and invented where others were | tests `TestMeetingsAgreedInConversationAreKept`, `TestCharactersKnowTheirOwnHabits`, `TestWhereaboutsAreTrueOrUnknown`, `TestARegularInTheRoomIsStillARegular` |
 | L17 | Fixing L16 leaked names, denied true sightings and invented a week of history | tests `TestRegularsKnownBySightKeepTheirNamesSecret`, `TestAFixtureOffShiftDoesNotDenySightings`, `TestNoInventedHistoryOnDayOne` |
+| L18 | The model booked meetings nobody agreed to; Peg and characters without lists guessed | tests `TestMeetingsOfferedInConversationWaitForConfirmation`, `TestPegRemembersTheWeekAndDoesNotGuessHabits`, `TestEveryoneKnowsOnlyWhoTheyActuallySaw`, `TestARegularHereNowIsNotUnseen` |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -184,3 +185,16 @@ are listed ("off, not at the Torni bar; you don't know who came in"), and being 
 held at a place counts as being there. (3) "Not seen in the past week" on day one claimed a
 week the game never simulated; now absences date from the game's start, or aren't claimed.
 When the engine doesn't know something, the prompt must say so, not stay silent.
+
+## L18. An agreement needs both parties (Dec 2026, playtest #23 to #27)
+
+L16 let a character's reply book a meeting on its own say-so, checking only that the place
+and time were possible. The model then filled `arrange` from habits and old plans in replies
+about something else, and the player's calendar filled with meetings nobody agreed to. An
+agreement is two-sided, so the engine now needs both: the reply must name the day or time
+itself, and the meeting is only offered, as a card in the conversation, until the player
+confirms. The same lesson as L16 and L17 surfaced three more times: Peg had no record of the
+past week ("you haven't met anyone"), no habits to answer from, and characters with no
+regulars list had nothing true to say about anyone's whereabouts. Each now gets the truth
+(the week's plans and who came; habits from tails; who they actually saw, from frozen rolls)
+or an explicit "you don't know". And a "not seen since" line must never sit beside "(here now)".

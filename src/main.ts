@@ -11,7 +11,7 @@ type Plan = {
   id: string; kind: string; title: string; day: number; slot: number; venue: string; invitees?: string[];
   size: string; discreet: boolean; illicit: boolean; tags?: string[]; cost: number; status: string;
   host?: string; assessment?: string; when: string; now: boolean; attendee_names?: string[];
-  talked_names?: string[]; learned_texts?: string[]; op?: string; target_name?: string; result?: string;
+  talked_names?: string[]; learned_texts?: string[]; op?: string; target_name?: string; result?: string; place?: string;
 };
 type Person = {
   id: string; label: string; look: Look; name?: string; descriptor: string; role?: string; file?: string[];
@@ -452,6 +452,9 @@ function conversation(v: View, m: HTMLElement) {
   if (!lines.length && !pending) box.append(h("p", { class: "empty" }, "You haven't spoken before."));
   if (lastNotices?.who === talkingTo) box.append(h("div", { class: "notices" }, ...lastNotices.items.map((n) => h("span", { class: "notice" }, n))));
   if (pending?.where === "talk") box.append(...typing(pending.text, ref.label));
+  // A meeting they've offered waits here for you to confirm or skip (#23).
+  for (const p of v.plans.filter((p) => p.status === "proposed" && p.kind === "meeting" && p.place && p.invitees?.includes(talkingTo)))
+    box.append(h("div", { class: "offer" }, h("div", { class: "kicker" }, "They suggest"), planCard(p)));
   m.append(
     h("header", { class: "desk-head convo-head" },
       h("button", { class: "back", onclick: () => { talkingTo = ""; render(); }, "aria-label": "Back to the room" }, "←"),
@@ -485,7 +488,7 @@ function planCard(p: Plan) {
     h("div", { class: "card-when" }, p.when),
     h("div", { class: "card-body" }, p.venue),
     p.assessment ? h("div", { class: "assess" + (/front|KGB/.test(p.assessment) ? " warn" : "") }, p.assessment) : null,
-    p.kind !== "invitation" ? h("div", { class: "chips" }, ...tags.map((t) => h("span", { class: "chip" }, t)), h("span", { class: "chip cost" }, "$" + p.cost)) : null,
+    p.kind !== "invitation" ? h("div", { class: "chips" }, ...tags.map((t) => h("span", { class: "chip" }, t)), p.cost ? h("span", { class: "chip cost" }, "$" + p.cost) : null) : null,
     p.result ? h("div", { class: "op-result" }, p.result) : null,
     p.attendee_names?.length ? h("div", { class: "card-body small" }, "Came: " + p.attendee_names.join(", "))
       : p.status === "done" && p.kind !== "invitation" && p.kind !== "operation" ? h("div", { class: "card-body small" }, "Nobody came.") : null,

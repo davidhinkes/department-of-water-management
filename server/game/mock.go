@@ -13,10 +13,11 @@ import (
 type MockAI struct{}
 
 var (
-	factIDRe   = regexp.MustCompile(`- (F_[a-z_]+): `)
-	nowDayRe   = regexp.MustCompile(`NOW: day (\d+)`)
-	opRe       = regexp.MustCompile(`(tail|dig up dirt on|get leverage on|smear|take out) (.+)`)
-	proposedRe = regexp.MustCompile(`(?m)^(\d+)\. (.+)$`)
+	factIDRe    = regexp.MustCompile(`- (F_[a-z_]+): `)
+	nowDayRe    = regexp.MustCompile(`NOW: day (\d+)`)
+	daysAheadRe = regexp.MustCompile(`; ([A-Z][a-z]{2} \d+ [A-Z][a-z]{2} \(tomorrow\))`)
+	opRe        = regexp.MustCompile(`(tail|dig up dirt on|get leverage on|smear|take out) (.+)`)
+	proposedRe  = regexp.MustCompile(`(?m)^(\d+)\. (.+)$`)
 )
 
 func lastLine(prompt, prefix string) string {
@@ -43,6 +44,16 @@ func (MockAI) Call(_ context.Context, r Request) (json.RawMessage, error) {
 			if m := factIDRe.FindAllStringSubmatch(r.Prompt, -1); len(m) > 0 {
 				reply.Facts = []string{m[0][1]}
 				reply.Reply = "(offline) They lower their voice and tell you something."
+			}
+		}
+		if strings.Contains(said, "meet") && strings.Contains(said, "tomorrow") {
+			if m := daysAheadRe.FindStringSubmatch(r.Prompt); m != nil {
+				reply.Reply = "(offline) Café Ekberg, tomorrow morning. I'll be there."
+				reply.Arrange = &struct {
+					Place string `json:"place"`
+					Day   string `json:"day"`
+					Part  string `json:"part"`
+				}{"Café Ekberg", m[1], "morning"}
 			}
 		}
 		if strings.Contains(said, "spy") {

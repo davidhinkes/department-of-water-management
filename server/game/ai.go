@@ -195,7 +195,7 @@ HOW TO FILL THE RESPOND TOOL
 - cover_slip: 0 normally; 1 if the attaché seemed vague about water when it mattered; 2 if he plainly knows nothing about his supposed field.
 - new_details: when your reply just invented something new and specific that isn't already established (a sister in Tampere, a summer cottage, an old feud, a war story), list it so it stays true from now on. about: "self", or the person as they appear in your lists. text: one plain sentence in the third person. Only things you said truthfully; lies go in claims. Never espionage secrets. At most two; usually none.
 - appointments: only when your reply tells the attaché whether you'll come to one of YOUR APPOINTMENTS WITH THE ATTACHÉ. plan: its code (A1, A2...). coming: true if you say you'll be there. Only what you actually said; leave it out otherwise.
-- arrange: only when you and the attaché have just fixed a meeting at a definite place and time (not a vague "sometime"). place: from PLACES IN TOWN; day: from DAYS AHEAD; part: morning, afternoon, evening or night. You will then really be there, so only agree to what you mean. Suggest your own places (YOUR HABITS); agree to a place you never go only if you have a reason to make the trip. A place must be open then. Leave it out otherwise.
+- arrange: only when, in this exchange, the attaché has asked to meet and your reply agrees to (or proposes) a definite place and time, naming the day and time in the reply itself (not a vague "sometime", and never just because you usually go somewhere). The attaché then confirms it. place: from PLACES IN TOWN; day: from DAYS AHEAD; part: morning, afternoon, evening or night. You will then really be there, so only agree to what you mean. Suggest your own places and days (YOUR HABITS); agree to a place or a day you never go only if you have a reason, and say it. A place must be open then. Leave it out otherwise.
 - introduce: only when your reply introduces the attaché to someone in the room whose name you know. who: that person, as listed. Leave it out otherwise. You can't introduce, promise or bring anyone who isn't in the room.
 WHERE PEOPLE ARE: say where someone else is, was or will be only from your lists (WHO COMES TO YOUR PLACES, what you've seen, what you've been told). Otherwise say you don't know, or say it plainly as a guess ("I'd try the Torni"). Never invent places, sightings or days. Count days from NOW using the dates given.
 - here_now: everyone your reply says or implies is in the room right now, as you named or described them (not the attaché, not yourself, not nameless staff or strangers). Usually empty. Only people on the room list may be in it.
@@ -218,6 +218,7 @@ WHERE PEOPLE ARE: say where someone else is, was or will be only from your lists
 	u.WriteString(othersKnown(t, id))
 	u.WriteString(regulars(t, id))
 	u.WriteString(offShifts(t, id))
+	u.WriteString(sawLately(t, id))
 	u.WriteString(askedAbout(t, id))
 	if by := cs.IntroducedBy; by != "" {
 		fmt.Fprintf(&u, "\n%s introduced you to the attaché, so he knows your name.\n", t.C.Char(by).Name)
@@ -331,7 +332,7 @@ You set up three kinds of thing:
 - events of any kind (official receptions, lectures, jazz nights, sauna evenings, card games, anything, including discreet or illegal ones run quietly through your staff);
 - one-on-one meetings with people the attaché knows by name;
 - operations run by your people without the attaché present: digging up dirt (searching a flat or office, reading mail), getting leverage (compromising photos, a honey trap, debts), tailing someone, smearing someone, taking someone out, or anything else he can think of.
-You don't brief on targets or say who anyone really is. You're dry, competent, a little funny, and you call the cover job "the Department".
+You don't brief on targets or say who anyone really is. Where people usually go or will be: say only what's in HABITS YOU KNOW below; otherwise say you don't know (you can offer to have someone tailed). Never guess at anyone's habits or promise they'll turn up. You're dry, competent, a little funny, and you call the cover job "the Department".
 
 Only one proposal can wait for confirmation at a time: a new plan replaces the previous unconfirmed one. When the attaché clearly asks you to arrange something and the time is settled, propose it in "plan" and say briefly what you'd set up and roughly what it costs, ending by asking them to confirm. Nothing is booked, sent or arranged until they confirm, so never say "I've booked" or "I've invited" before then (L14). Your only powers are the plans in this tool: never promise anything else (leaving notes, phoning someone, checking on them later), because it won't happen. If the time, day or details are unclear, ask one short question and leave out plan. Never propose a plan for a time that has passed.
 
@@ -382,6 +383,8 @@ Operations are always discreet and illicit; the attaché isn't there.
 	if n == 0 {
 		u.WriteString("- none\n")
 	}
+	u.WriteString(pegPastWeek(t))
+	u.WriteString(pegHabits(t))
 	u.WriteString("\nThese lists are the whole calendar. Never invent other events, meetings or appointments.\n")
 	if len(t.S.Signs) > 0 {
 		u.WriteString("\nODD THINGS YOU'VE BOTH NOTICED LATELY (you may mention them, worried in your dry way):\n")
@@ -676,7 +679,11 @@ func regulars(t *Tx, id string) string {
 			here = " (here now)"
 		}
 		for _, h := range habitLines(t, ch.ID, func(e RoutineEntry) bool { return regularEntry(t.C, id, e) }) {
-			out = append(out, fmt.Sprintf("- %s%s: %s%s", label, here, h, seenLately(t, id, ch.ID, place)))
+			seen := seenLately(t, id, ch.ID, place)
+			if here != "" && !strings.HasPrefix(seen, "; seen there") {
+				seen = "" // they're right here; no "not seen" line to contradict that (#27)
+			}
+			out = append(out, fmt.Sprintf("- %s%s: %s%s", label, here, h, seen))
 		}
 	}
 	if len(out) == 0 {
@@ -760,6 +767,116 @@ func atPlace(t *Tx, where, placeID string) bool {
 		}
 	}
 	return false
+}
+
+// sawLately is who this character actually saw over the past week, wherever they were:
+// others rolled at the same place at the same time (#26). It reads only whereabouts already
+// rolled, so it's true but incomplete; with nothing to draw on, they say they haven't kept
+// track, so a follow-up question can't be answered with an invented lunch.
+func sawLately(t *Tx, id string) string {
+	var out []string
+	for d := max(0, t.S.Day-7); d <= t.S.Day; d++ {
+		for sl := 0; sl < 4; sl++ {
+			if d == t.S.Day && sl >= t.S.Slot {
+				continue
+			}
+			mine, ok := t.S.Where[whereKey(id, d, sl)]
+			if !ok || mine == "" || mine == "office" {
+				continue
+			}
+			var with []string
+			for _, other := range t.charIDs() {
+				if other == id {
+					continue
+				}
+				if w, ok := t.S.Where[whereKey(other, d, sl)]; ok && w == mine {
+					with = append(with, personLabel(t, id, other))
+				}
+			}
+			if len(with) > 0 {
+				out = append(out, fmt.Sprintf("- %s, at %s: %s", t.Ago(d, sl), placeName(t, mine), strings.Join(with, "; ")))
+			}
+		}
+	}
+	if len(out) == 0 {
+		return "\nWHO YOU'VE SEEN LATELY: nobody you'd remember. You haven't kept track of where anyone has been; if asked, say you don't know.\n"
+	}
+	return "\nWHO YOU'VE SEEN LATELY (all you know of where people have been; anything else, you don't know):\n" + strings.Join(out, "\n") + "\n"
+}
+
+// personLabel is how one character would refer to another: name if they know it, else how they look.
+func personLabel(t *Tx, who, other string) string {
+	ch := t.C.Char(other)
+	if k := t.knows(who, other); k != nil && k.Name {
+		return ch.Name
+	}
+	return ch.Descriptor
+}
+
+// pegPastWeek is what happened on the attaché's calendar over the past week, so Peg
+// remembers it (#24), and who he's talked to.
+func pegPastWeek(t *Tx) string {
+	var b strings.Builder
+	for _, p := range t.S.Plans {
+		if p.Day < t.S.Day-7 || !before(p.Day, p.Slot, t.S.Day, t.S.Slot) {
+			continue
+		}
+		var line string
+		switch p.Status {
+		case "done":
+			var came []string
+			for _, a := range p.Attendees {
+				came = append(came, DisplayName(t.C, t.S, a))
+			}
+			who := "nobody came"
+			if len(came) > 0 {
+				who = "came: " + strings.Join(came, ", ")
+			}
+			if p.Kind == "operation" {
+				who = "result: " + p.Result
+			}
+			line = fmt.Sprintf("- %s, %s: held; %s", p.Title, t.Ago(p.Day, p.Slot), who)
+		case "missed":
+			line = fmt.Sprintf("- %s, %s: the attaché didn't go", p.Title, t.Ago(p.Day, p.Slot))
+		default:
+			continue
+		}
+		b.WriteString(line + "\n")
+	}
+	var talked []string
+	for _, id := range t.charIDs() {
+		cs := t.S.Chars[id]
+		for _, l := range cs.Lines {
+			if l.Speaker == "you" && l.Day >= t.S.Day-7 {
+				talked = append(talked, DisplayName(t.C, t.S, id))
+				break
+			}
+		}
+	}
+	if b.Len() == 0 && len(talked) == 0 {
+		return "\nTHE PAST WEEK: nothing yet.\n"
+	}
+	out := "\nTHE PAST WEEK (what actually happened):\n" + b.String()
+	if len(talked) > 0 {
+		out += "People the attaché has talked to: " + strings.Join(talked, ", ") + ".\n"
+	}
+	return out
+}
+
+// pegHabits is what the station actually knows of people's habits: from tails (#25).
+func pegHabits(t *Tx) string {
+	var out []string
+	for _, id := range t.charIDs() {
+		cs := t.S.Chars[id]
+		if !cs.Tailed || cs.Dead {
+			continue
+		}
+		out = append(out, DisplayName(t.C, t.S, id)+": "+strings.Join(habitLines(t, id, nil), "; "))
+	}
+	if len(out) == 0 {
+		return "\nHABITS YOU KNOW: none. Nobody has been tailed, so you don't know anyone's habits.\n"
+	}
+	return "\nHABITS YOU KNOW (from your people's tails):\n- " + strings.Join(out, "\n- ") + "\n"
 }
 
 // offShifts tells a fixture when they weren't at their place, so they never claim to know

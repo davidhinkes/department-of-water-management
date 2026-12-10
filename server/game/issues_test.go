@@ -219,14 +219,17 @@ func TestNotableLinesGetAnAside(t *testing.T) {
 
 // ---------- second playtest round (#10 to #19) ----------
 
-type arrangeAI struct{ place, day, part string }
+type arrangeAI struct{ place, day, part, reply string }
 
 func (a arrangeAI) Call(ctx context.Context, r Request) (json.RawMessage, error) {
 	if r.Role != "npc" {
 		return MockAI{}.Call(ctx, r)
 	}
 	var rep npcReply
-	rep.Reply = "Coffee at Ekberg, then. I'll be there."
+	rep.Reply = a.reply
+	if rep.Reply == "" {
+		rep.Reply = "Coffee at Ekberg tomorrow morning, then. I'll be there."
+	}
 	rep.Arrange = &struct {
 		Place string `json:"place"`
 		Day   string `json:"day"`
@@ -246,7 +249,7 @@ func TestMeetingsAgreedInConversationAreKept(t *testing.T) {
 		scene(h, "place", "torni", "Hotel Torni bar", "harmon")
 		tx, _ = NewTx(h.c, h.log, MockAI{})
 		tomorrow := daysAhead(tx)[1]
-		h.ai = arrangeAI{"Café Ekberg", tomorrow, "morning"}
+		h.ai = arrangeAI{"Café Ekberg", tomorrow, "morning", ""}
 		h.must(func(tx *Tx) error {
 			return tx.Talk(context.Background(), "harmon", "Coffee at Ekberg tomorrow morning?")
 		})
@@ -256,9 +259,11 @@ func TestMeetingsAgreedInConversationAreKept(t *testing.T) {
 				p = pl
 			}
 		}
-		if p == nil || p.Status != "confirmed" || !p.Answers["harmon"] || p.Day != h.state().Day+1 || p.Slot != 0 {
-			t.Fatalf("the agreed coffee should be on the calendar, confirmed, with Bill committed: %+v", p)
+		if p == nil || p.Status != "proposed" || !p.Answers["harmon"] || p.Day != h.state().Day+1 || p.Slot != 0 {
+			t.Fatalf("the agreed coffee should be offered, with Bill committed: %+v", p)
 		}
+		h.must(func(tx *Tx) error { return tx.Confirm(p.ID) })
+		p = h.state().Plan(p.ID)
 		h.ai = MockAI{}
 		waitFor(h, *p)
 		h.must(func(tx *Tx) error { return tx.Attend(p.ID) })
@@ -286,9 +291,10 @@ func TestImpossibleMeetingsAreNotBooked(t *testing.T) {
 	scene(h, "place", "torni", "Hotel Torni bar", "harmon")
 	tx, _ := NewTx(h.c, h.log, MockAI{})
 	for _, a := range []arrangeAI{
-		{"Hotel Torni bar", daysAhead(tx)[1], "morning"}, // closed in the morning
-		{"The Kämp sauna", daysAhead(tx)[1], "evening"},  // no such place
-		{"Café Ekberg", "Sun 2 Jan (yesterday)", "morning"},
+		{"Hotel Torni bar", daysAhead(tx)[1], "morning", "Tomorrow morning at the Torni."}, // closed in the morning
+		{"The Kämp sauna", daysAhead(tx)[1], "evening", "Tomorrow evening at the Kämp."},   // no such place
+		{"Café Ekberg", "Sun 2 Jan (yesterday)", "morning", "Yesterday morning, then."},
+		{"Café Ekberg", daysAhead(tx)[1], "morning", "I'm not on the list for the reception, no."}, // #23: never agreed
 	} {
 		h.ai = a
 		h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "harmon", "Let's meet.") })
@@ -590,5 +596,87 @@ func TestNoInventedHistoryOnDayOne(t *testing.T) {
 	scene(h, "place", "ekberg", "Café Ekberg", "koski")
 	if p := promptAfter(h, "koski", "Seen Laine lately?"); strings.Contains(p, "in the past week") {
 		t.Fatal("two days in, absences date from the start of the game, not a week back")
+	}
+}
+
+// ---------- fourth round (#23 to #27) ----------
+
+// #23: a meeting offered in conversation waits for the attaché's confirmation, and Peg
+// proposing something else doesn't withdraw it.
+func TestMeetingsOfferedInConversationWaitForConfirmation(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "harmon")
+	tx, _ := NewTx(h.c, h.log, MockAI{})
+	h.ai = arrangeAI{"Café Ekberg", daysAhead(tx)[1], "morning", ""}
+	h.must(func(tx *Tx) error { return tx.Talk(context.Background(), "harmon", "Coffee tomorrow?") })
+	var offered *Plan
+	for _, p := range h.state().Plans {
+		if p.Place == "ekberg" {
+			offered = p
+		}
+	}
+	if offered == nil || offered.Status != "proposed" {
+		t.Fatalf("the meeting should be offered, not booked: %+v", offered)
+	}
+	h.ai = MockAI{}
+	h.must(func(tx *Tx) error { return tx.Leave(context.Background()) })
+	h.must(func(tx *Tx) error { return tx.AskAssistant(context.Background(), "jazz party") })
+	if st := h.state().Plan(offered.ID).Status; st != "proposed" {
+		t.Fatalf("Peg's new proposal shouldn't withdraw Bill's offer: %s", st)
+	}
+	h.must(func(tx *Tx) error { return tx.Confirm(offered.ID) })
+	if st := h.state().Plan(offered.ID).Status; st != "confirmed" {
+		t.Fatal("confirming books it")
+	}
+}
+
+// #24, #25: Peg remembers the past week and knows only the habits the station has learned.
+func TestPegRemembersTheWeekAndDoesNotGuessHabits(t *testing.T) {
+	for seed := int64(1); seed <= 30; seed++ {
+		h, _ := bookOp(t, seed, "tail volkov")
+		s := h.state()
+		tx, _ := NewTx(h.c, h.log, MockAI{})
+		r := assistantRequest(tx)
+		if !strings.Contains(r.System, "say you don't know") || !strings.Contains(r.Prompt, "THE PAST WEEK (what actually happened)") {
+			t.Fatalf("Peg should remember the week and not guess habits:\n%s", r.Prompt)
+		}
+		if !strings.Contains(r.Prompt, "Operation Tail") {
+			t.Fatal("the tail should be in the past week")
+		}
+		if s.Chars["volkov"].Tailed {
+			if !strings.Contains(r.Prompt, "HABITS YOU KNOW (from your people's tails):\n- Arkady Volkov: Hotel Torni bar") {
+				t.Fatalf("Peg should know what the tail found:\n%s", r.Prompt)
+			}
+			return
+		}
+	}
+	t.Fatal("no tail succeeded")
+}
+
+// #26: a character with no regular place knows only who they actually saw.
+func TestEveryoneKnowsOnlyWhoTheyActuallySaw(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "torni", "Hotel Torni bar", "kuznetsov")
+	p := promptAfter(h, "kuznetsov", "When did you last see Elsa Nordström?")
+	if !strings.Contains(p, "WHO YOU'VE SEEN LATELY") || !strings.Contains(p, "say you don't know") {
+		t.Fatalf("Kuznetsov needs a true list or a plain 'you don't know':\n%s", p)
+	}
+}
+
+// #27: a regular sitting in the room isn't "not seen since the holiday".
+func TestARegularHereNowIsNotUnseen(t *testing.T) {
+	h := newHarness(t)
+	for i := 0; i < 20; i++ {
+		h.must(func(tx *Tx) error { return tx.Wait() })
+		if h.state().Scene != nil {
+			h.must(func(tx *Tx) error { return tx.Leave(context.Background()) })
+		}
+	}
+	scene(h, "place", "ekberg", "Café Ekberg", "koski", "kuznetsov")
+	p := promptAfter(h, "koski", "Is the Russian gentleman a regular?")
+	for _, l := range strings.Split(p, "\n") {
+		if strings.Contains(l, "(here now)") && strings.Contains(l, "not seen there") {
+			t.Fatalf("contradiction: %s", l)
+		}
 	}
 }

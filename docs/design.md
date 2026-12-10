@@ -197,7 +197,8 @@ and the budget never goes negative.
 
 ## Second playtest round (Dec 2026, GitHub issues #10 to #19)
 
-- **Meetings agreed face to face are real.** When a character and the attaché fix a place and
+- **Meetings agreed face to face are real** (amended in L18: the reply must name the time,
+  and the meeting is offered as a card the attaché confirms). When a character and the attaché fix a place and
   time, the reply's `arrange` (place from the town's places, a labelled day, a part of the
   day) is checked by the engine (real, open, ahead) and becomes a confirmed meeting on the
   calendar with the character committed. Their whereabouts then put them there 92% of the

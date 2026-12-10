@@ -175,6 +175,8 @@ textarea:focus, input:focus { outline: 2px solid var(--amber); }
 /* ---------- overlays ---------- */
 .toast { position: fixed; left: 50%; bottom: calc(80px + var(--safe-b)); transform: translateX(-50%); z-index: 20; background: var(--paper); color: var(--ink); font-family: var(--display); font-weight: 600; padding: 10px 16px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.5); max-width: 90vw; transition: opacity .5s; border-left: 5px solid var(--amber); }
 .toast.bad { border-left-color: var(--red); }
+.offer { margin: 6px 0 4px; }
+.offer > .kicker { margin-bottom: 4px; }
 .op-result { margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--amber); background: rgba(0,0,0,.2); font-family: var(--type); font-size: .9rem; line-height: 1.45; }
 .tag.dead { background: #3a1f1f; color: #f1c9c9; border-color: #7a3a3a; }
 .stamp.deceased { display: inline-block; color: #b33; border-color: #b33; margin: 6px 0 10px; }

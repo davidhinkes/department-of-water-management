@@ -513,7 +513,7 @@ func (t *Tx) AskAssistant(ctx context.Context, text string) error {
 		} else {
 			// A new proposal replaces any unconfirmed one ("make it Friday instead").
 			for _, q := range t.S.Plans {
-				if q.Status == "proposed" {
+				if q.Status == "proposed" && q.Place == "" { // Peg's own, not meetings offered in person
 					t.emit("PlanStatus", PlanStatus{ID: q.ID, Status: "withdrawn"})
 				}
 			}
@@ -638,6 +638,10 @@ func (t *Tx) Confirm(id string) error {
 		t.emit("SuspicionChanged", SuspicionChanged{Delta: 12, Report: fmt.Sprintf("The American water attaché is organizing something off the books: %s.", p.Title)})
 	case p.Discreet:
 		t.emit("SuspicionChanged", SuspicionChanged{Delta: 4})
+	}
+	if p.Place != "" {
+		t.notice = append(t.notice, fmt.Sprintf("On your calendar: %s, %s.", p.Title, t.When(p.Day, p.Slot)))
+		return nil // agreed face to face; nothing for Peg to book
 	}
 	t.emit("AssistantSaid", AssistantSaid{Speaker: "peg", Text: fmt.Sprintf("Booked: %s, %s. $%d out of the budget.", p.Title, t.When(p.Day, p.Slot), p.Cost)})
 	return nil

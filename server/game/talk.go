@@ -39,7 +39,7 @@ func (t *Tx) Talk(ctx context.Context, id, text string) error {
 // arrange turns a meeting a character agreed to in conversation into a confirmed plan on
 // the attaché's calendar, with the character committed to it (#10). The engine checks the
 // place is real and open then, and the time is ahead; otherwise nothing is booked.
-func (t *Tx) arrange(id, placeName, dayLabel, part string) {
+func (t *Tx) arrange(id, reply, placeName, dayLabel, part string) {
 	var place *Place
 	for _, p := range allPlaces(t) {
 		if strings.EqualFold(p.Name, strings.TrimSpace(placeName)) {
@@ -61,6 +61,23 @@ func (t *Tx) arrange(id, placeName, dayLabel, part string) {
 	if place == nil || day < 0 || slot < 0 || !place.OpenAt(slot) || !before(t.S.Day, t.S.Slot, day, slot) {
 		return
 	}
+	// The reply itself has to name the time (#23): an arrangement filled in from a habit or
+	// an old plan, in a reply about something else, books nothing.
+	low := strings.ToLower(reply)
+	when := []string{strings.ToLower(t.C.Date(day).Weekday().String()), strings.ToLower(SlotNames[slot])}
+	switch day - t.S.Day {
+	case 0:
+		when = append(when, "today", "tonight", "this ")
+	case 1:
+		when = append(when, "tomorrow")
+	}
+	named := false
+	for _, w := range when {
+		named = named || strings.Contains(low, w)
+	}
+	if !named {
+		return
+	}
 	for _, p := range t.S.Plans {
 		if p.Day == day && p.Slot == slot && hasStr(p.Invitees, id) && (p.Status == "confirmed" || p.Status == "proposed") {
 			return // already on the calendar
@@ -68,13 +85,13 @@ func (t *Tx) arrange(id, placeName, dayLabel, part string) {
 	}
 	pl := Plan{
 		ID: fmt.Sprintf("p%d", len(t.S.Plans)+1), Kind: "meeting",
-		Title: "Meeting " + DisplayName(t.C, t.S, id) + " at " + place.Name,
+		Title: "Meeting with " + DisplayName(t.C, t.S, id) + " at " + place.Name,
 		Day:   day, Slot: slot, Venue: place.Name, Place: place.ID,
-		Invitees: []string{id}, Size: "small", Discreet: true, Status: "confirmed", Tags: []string{},
+		Invitees: []string{id}, Size: "small", Status: "proposed", Tags: []string{},
 	}
+	// Offered, not booked (#23): it goes on the calendar only when the attaché confirms.
 	t.emit("PlanProposed", PlanProposed{Plan: pl})
 	t.emit("PlanAnswered", PlanAnswered{Plan: pl.ID, Char: id, Coming: true})
-	t.notice = append(t.notice, fmt.Sprintf("On your calendar: %s, %s.", pl.Title, t.When(day, slot)))
 }
 
 // callNPC asks for a character's reply. If the reply places someone in the room who isn't
@@ -166,7 +183,7 @@ func (t *Tx) applyReply(ctx context.Context, id string, r npcReply) {
 	}
 	// A meeting fixed face to face becomes a real appointment (#10).
 	if r.Arrange != nil {
-		t.arrange(id, r.Arrange.Place, r.Arrange.Day, r.Arrange.Part)
+		t.arrange(id, r.Reply, r.Arrange.Place, r.Arrange.Day, r.Arrange.Part)
 	}
 	// What they said about coming to the attaché's plans becomes a commitment (#3).
 	codes := upcomingFor(t, id)
