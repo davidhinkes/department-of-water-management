@@ -65,15 +65,16 @@ func Knows(c *Content, s *State, a, b string) *Know {
 			k.Believes = "You met them " + r.How + "."
 		}
 	}
-	// A fixture somewhere knows the regulars there by name (#6): the bartender knows the
-	// reporter who drinks at his bar on Thursdays.
+	// A fixture somewhere knows the regulars there (#6): the bartender knows the reporter who
+	// drinks at his bar on Thursdays, by name. But when the cast data says how they know
+	// someone, that wins (#22): the waitress knows Halme only as the gray overcoat.
 	if place, ok := RegularAt(c, a, b); ok {
 		if !found {
 			k.Believes = "A regular at " + place + "; you know them from serving them."
+			k.Name = true
 		}
 		found = true
 		k.Who = b
-		k.Name = true
 	}
 	if len(s.DetailsKnownBy(b, a)) > 0 && !found {
 		found = true

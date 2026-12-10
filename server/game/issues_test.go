@@ -516,3 +516,79 @@ func TestFailedOperationsBackfire(t *testing.T) {
 	}
 	t.Fatal("no seed failed")
 }
+
+// ---------- third round (#20 to #22) ----------
+
+// #22: the waitress knows Halme only as the gray overcoat; being a regular doesn't give her his name.
+func TestRegularsKnownBySightKeepTheirNamesSecret(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "ekberg", "Café Ekberg", "koski")
+	p := promptAfter(h, "koski", "Who's the man in the gray overcoat?")
+	i := strings.Index(p, "WHO COMES TO YOUR PLACES")
+	if i < 0 || strings.Contains(p, "Tapio Halme") || strings.Contains(p, "Halme") {
+		t.Fatalf("Koski doesn't know Halme's name; prompt:\n%s", p[max(i, 0):])
+	}
+	if !strings.Contains(p[i:], "the man in the gray overcoat") {
+		t.Fatal("she still knows him by sight")
+	}
+}
+
+// #21: a fixture who was off doesn't know who came in, and a meeting held at the place counts.
+func TestAFixtureOffShiftDoesNotDenySightings(t *testing.T) {
+	for seed := int64(1); seed <= 60; seed++ {
+		h := &harness{t: t, c: LoadContent(), ai: MockAI{}}
+		tx, _ := NewTx(h.c, nil, h.ai)
+		tx.Start(seed, "Test")
+		h.log = tx.Out
+		s := h.state()
+		// A drink with Halme at the Torni, booked through Peg, the next evening.
+		p := Plan{ID: "drinks1", Kind: "meeting", Title: "Drinks with Tapio Halme", Day: s.Day + 1, Slot: 2, Venue: "The Hotel Torni bar, a corner table.", Invitees: []string{"halme"}, Status: "confirmed"}
+		h.log = append(h.log, mkEvent(h, "PlanProposed", PlanProposed{Plan: p}), mkEvent(h, "PlanAnswered", PlanAnswered{Plan: p.ID, Char: "halme", Coming: true}))
+		waitFor(h, p)
+		h.must(func(tx *Tx) error { return tx.Attend(p.ID) })
+		if !hasStr(h.state().Plan(p.ID).Attendees, "halme") {
+			continue
+		}
+		h.must(func(tx *Tx) error { return tx.Leave(context.Background()) })
+		for h.state().Slot != 2 {
+			h.must(func(tx *Tx) error { return tx.Wait() })
+		}
+		scene(h, "place", "torni", "Hotel Torni bar", "salo")
+		pr := promptAfter(h, "salo", "I had a drink with Halme here last night.")
+		tx2, _ := NewTx(h.c, h.log, MockAI{})
+		ago := tx2.Ago(p.Day, p.Slot)
+		on := strings.Contains(pr, "- "+ago+": Hotel Torni bar")
+		off := strings.Contains(pr, "- "+ago+": off, not at Hotel Torni bar")
+		if on == off {
+			t.Fatalf("seed %d: Salo must know whether he was on that evening:\n%s", seed, pr)
+		}
+		if on && !strings.Contains(pr, "seen there "+ago) {
+			t.Fatalf("seed %d: Salo was on and Halme was at the Torni; he saw him:\n%s", seed, pr)
+		}
+		if off && strings.Contains(pr, "seen there "+ago) {
+			t.Fatalf("seed %d: Salo was off; he saw nothing:\n%s", seed, pr)
+		}
+		return
+	}
+	t.Fatal("Halme never came")
+}
+
+// #20: no week of absence before the game began.
+func TestNoInventedHistoryOnDayOne(t *testing.T) {
+	h := newHarness(t)
+	scene(h, "place", "ekberg", "Café Ekberg", "koski")
+	if p := promptAfter(h, "koski", "Seen Laine lately?"); strings.Contains(p, "in the past week") {
+		t.Fatal("on the first morning there's no past week to speak of")
+	}
+	h.must(func(tx *Tx) error { return tx.Leave(context.Background()) })
+	for i := 0; i < 6; i++ {
+		h.must(func(tx *Tx) error { return tx.Wait() })
+		if h.state().Scene != nil {
+			h.must(func(tx *Tx) error { return tx.Leave(context.Background()) })
+		}
+	}
+	scene(h, "place", "ekberg", "Café Ekberg", "koski")
+	if p := promptAfter(h, "koski", "Seen Laine lately?"); strings.Contains(p, "in the past week") {
+		t.Fatal("two days in, absences date from the start of the game, not a week back")
+	}
+}

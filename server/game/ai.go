@@ -217,6 +217,7 @@ WHERE PEOPLE ARE: say where someone else is, was or will be only from your lists
 	u.WriteString(habits(t, id))
 	u.WriteString(othersKnown(t, id))
 	u.WriteString(regulars(t, id))
+	u.WriteString(offShifts(t, id))
 	u.WriteString(askedAbout(t, id))
 	if by := cs.IntroducedBy; by != "" {
 		fmt.Fprintf(&u, "\n%s introduced you to the attaché, so he knows your name.\n", t.C.Char(by).Name)
@@ -666,7 +667,10 @@ func regulars(t *Tx, id string) string {
 		if !ok || t.S.Chars[ch.ID].Dead {
 			continue
 		}
-		label := ch.Name + ", " + ch.Descriptor
+		label := ch.Descriptor
+		if k := t.knows(id, ch.ID); k != nil && k.Name {
+			label = ch.Name + ", " + ch.Descriptor
+		}
 		here := ""
 		if t.S.Scene != nil && hasStr(t.S.Scene.Present, ch.ID) {
 			here = " (here now)"
@@ -692,31 +696,85 @@ func regularEntry(c *Content, id string, e RoutineEntry) bool {
 }
 
 // seenLately lists when, in the past week, the fixture id and the regular were both at the
-// place: real sightings, rolled the same way as everyone's whereabouts and then frozen.
+// place: real sightings, rolled the same way as everyone's whereabouts and then frozen. Only
+// shifts the fixture actually worked count (#21), and only since the game began (#20).
 func seenLately(t *Tx, id, other, placeName string) string {
 	var seen []string
+	worked := 0
+	for _, sh := range shifts(t, id) {
+		if sh.place.Name != placeName || !sh.on {
+			continue
+		}
+		worked++
+		if atPlace(t, t.whereabouts(other, sh.day, sh.slot), sh.place.ID) {
+			seen = append(seen, t.Ago(sh.day, sh.slot))
+		}
+	}
+	switch {
+	case len(seen) > 0:
+		return "; seen there " + strings.Join(seen, "; ")
+	case worked == 0:
+		return "" // no shifts yet to have seen anyone
+	case t.S.Day-7 < 0:
+		return "; not seen there since the New Year holiday ended (Monday 3 January)"
+	}
+	return "; not seen there in the past week"
+}
+
+type shift struct {
+	place     *Place
+	day, slot int
+	on        bool
+}
+
+// shifts are the past week's slots (since the game began) when id would normally be at a
+// place they're a fixture at, and whether they really were. Rolling them freezes the truth.
+func shifts(t *Tx, id string) []shift {
+	var out []shift
 	for d := max(0, t.S.Day-7); d <= t.S.Day; d++ {
 		for sl := 0; sl < 4; sl++ {
 			if d == t.S.Day && sl >= t.S.Slot {
 				continue
 			}
 			for _, mine := range t.C.Char(id).Routine {
-				if mine.P < 0.5 || mine.Place == "office" || !hasInt(mine.Slots, sl) || !hasInt(mine.Days, d%7) {
+				p := t.C.Place(mine.Place)
+				if p == nil || mine.P < 0.5 || mine.Place == "office" || !hasInt(mine.Slots, sl) || !hasInt(mine.Days, d%7) {
 					continue
 				}
-				if p := t.C.Place(mine.Place); p != nil && p.Name != placeName {
-					continue
-				}
-				if t.whereabouts(id, d, sl) == mine.Place && t.whereabouts(other, d, sl) == mine.Place {
-					seen = append(seen, t.Ago(d, sl))
-				}
+				out = append(out, shift{p, d, sl, atPlace(t, t.whereabouts(id, d, sl), p.ID)})
 			}
 		}
 	}
-	if len(seen) == 0 {
-		return "; not seen there in the past week"
+	return out
+}
+
+// atPlace: is someone whose whereabouts were rolled as where at this place? A booked meeting
+// or event held there counts (#21): Halme at a lunch at the Torni was at the Torni.
+func atPlace(t *Tx, where, placeID string) bool {
+	if where == placeID {
+		return true
 	}
-	return "; seen there " + strings.Join(seen, "; ")
+	if pid, ok := strings.CutPrefix(where, "plan:"); ok {
+		if p := t.S.Plan(pid); p != nil {
+			return p.Place == placeID || strings.Contains(strings.ToLower(p.Venue), placeID)
+		}
+	}
+	return false
+}
+
+// offShifts tells a fixture when they weren't at their place, so they never claim to know
+// who came in then (#21).
+func offShifts(t *Tx, id string) string {
+	var off []string
+	for _, sh := range shifts(t, id) {
+		if !sh.on {
+			off = append(off, fmt.Sprintf("- %s: off, not at %s", t.Ago(sh.day, sh.slot), sh.place.Name))
+		}
+	}
+	if len(off) == 0 {
+		return ""
+	}
+	return "\nWHEN YOU WERE OFF (you weren't there, so you don't know who came in; never claim you were):\n" + strings.Join(off, "\n") + "\n"
 }
 
 // habitLines describes routine entries in words: "Hotel Torni bar, weekdays in the evenings (often)".

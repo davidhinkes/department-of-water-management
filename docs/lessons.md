@@ -23,6 +23,7 @@ and `X-Forwarded-For` (L22), and piping test output (L28).
 | L14 | Peg said "I've booked" before the player confirmed, and promised errands the game can't run | test `TestPegProposesRatherThanBooks` |
 | L15 | A lunch agreed face to face failed silently, half the time | tests `TestAgreeingInPersonIsACommitment`, `TestNoShowsSendWord` |
 | L16 | Characters didn't know their own lives or calendars: meetings agreed face to face were never kept, they sent the player where they never go, and invented where others were | tests `TestMeetingsAgreedInConversationAreKept`, `TestCharactersKnowTheirOwnHabits`, `TestWhereaboutsAreTrueOrUnknown`, `TestARegularInTheRoomIsStillARegular` |
+| L17 | Fixing L16 leaked names, denied true sightings and invented a week of history | tests `TestRegularsKnownBySightKeepTheirNamesSecret`, `TestAFixtureOffShiftDoesNotDenySightings`, `TestNoInventedHistoryOnDayOne` |
 
 ## L1. Internal ids leaked who strangers were (Dec 2026, caught in review)
 
@@ -170,3 +171,16 @@ Characters now get their own habits; a meeting they agree to is booked by the en
 get the past week's real sightings from the same frozen whereabouts rolls; every date
 carries "(3 days ago)" or "(in 2 days)" so the model never counts; and anything not in their
 lists, they say they don't know.
+
+## L17. Absence of data isn't data (Dec 2026, playtest #20 to #22)
+
+Three bugs from the L16 fixes, one theme: the prompt stated or implied things the engine
+didn't know. (1) Making fixtures know their regulars "by name" overrode cast data that says
+the waitress knows Halme only by sight. Explicit data now wins over a default. (2) The
+bartender's record skipped the evening he was off, and a sighting needed both people rolled
+at the Torni, so Halme at a booked drink there didn't count: the model read the gap as "I
+was on, and he wasn't in", and the player lost trust for telling the truth. Now off shifts
+are listed ("off, not at the Torni bar; you don't know who came in"), and being at a meeting
+held at a place counts as being there. (3) "Not seen in the past week" on day one claimed a
+week the game never simulated; now absences date from the game's start, or aren't claimed.
+When the engine doesn't know something, the prompt must say so, not stay silent.

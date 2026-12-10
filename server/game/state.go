@@ -71,7 +71,7 @@ type Plan struct {
 	Learned    []string `json:"learned,omitempty"` // and what you learned ("char:fact")
 	Attendees  []string `json:"attendees,omitempty"`
 	// Operations (kind "operation"): what kind, against whom, and Peg's two possible reports.
-	Op        string `json:"op,omitempty"` // dirt | leverage | tail | smear | wet | other
+	Op string `json:"op,omitempty"` // dirt | leverage | tail | smear | wet | other
 	// Saved in the log; BuildView clears them (the target's id must never reach the client).
 	Target    string `json:"target,omitempty"`
 	IfSuccess string `json:"if_success,omitempty"`
